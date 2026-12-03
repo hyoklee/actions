@@ -7,6 +7,11 @@ name: lin mpich-main gcc f p
 
 on:
   workflow_dispatch:
+    inputs:
+      hdf5_ref:
+        description: "hyoklee/hdf5 branch, tag or SHA to build"
+        type: string
+        default: develop
   push:
     branches:
       - main-
@@ -20,7 +25,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: hyoklee/hdf5
-          ref: develop
+          ref: ${{ inputs.hdf5_ref || 'develop' }}
           path: hdfsrc
 
       - name: checkout mpich
@@ -39,6 +44,7 @@ jobs:
         run: |
           echo "MPICH_SHA=$(git -C mpich rev-parse HEAD)" >> $GITHUB_ENV
           echo "HDF5_SHA=$(git -C hdfsrc rev-parse --short=7 HEAD)" >> $GITHUB_ENV
+          echo "HDF5_REF=$(echo '${{ inputs.hdf5_ref || 'develop' }}' | tr / -)" >> $GITHUB_ENV
           git -C mpich log -1 --format='%H %ad %s' --date=short
           git -C hdfsrc log -1 --format='%H %ad %s' --date=short
 
@@ -85,7 +91,7 @@ jobs:
         run: |
           cat > ${{ github.workspace }}/HDF5options.cmake <<'OPTS'
           set (CTEST_DROP_SITE_INIT "my.cdash.org")
-          set (SITE_BUILDNAME_SUFFIX "hdf5-develop-${HDF5_SHA}")
+          set (SITE_BUILDNAME_SUFFIX "hk/hdf5-${HDF5_REF}-${HDF5_SHA}")
           set (ctest_test_args INCLUDE MPI_TEST)
           set (MODEL "MPI")
           set (GROUP "MPI")
@@ -105,7 +111,7 @@ jobs:
           set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DZLIB_USE_LOCALCONTENT:BOOL=OFF")
           set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DPLUGIN_USE_LOCALCONTENT:BOOL=OFF")
           OPTS
-          sed -i "s/\${HDF5_SHA}/${HDF5_SHA}/" ${{ github.workspace }}/HDF5options.cmake
+          sed -i "s|\${HDF5_REF}|${HDF5_REF}|;s|\${HDF5_SHA}|${HDF5_SHA}|" ${{ github.workspace }}/HDF5options.cmake
           cat ${{ github.workspace }}/HDF5options.cmake
 
       - name: ctest
@@ -129,7 +135,7 @@ jobs:
         run: |
           cd ${{ github.workspace }}
           echo "MPICH: $MPICH_SHA"
-          echo "HDF5:  hyoklee/hdf5 develop @ $HDF5_SHA"
+          echo "HDF5:  hyoklee/hdf5 ${{ inputs.hdf5_ref || 'develop' }} @ $HDF5_SHA"
           # hdf5.log only has ctest progress; compiler output is in the LastBuild log
           if grep -h "error:" build/Testing/Temporary/LastBuild_*.log hdf5.log; then
             echo "::error::HDF5 build errors against MPICH main $MPICH_SHA"
