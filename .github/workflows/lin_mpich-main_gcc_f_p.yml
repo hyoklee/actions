@@ -110,6 +110,10 @@ jobs:
           set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DLIBAEC_USE_LOCALCONTENT:BOOL=OFF")
           set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DZLIB_USE_LOCALCONTENT:BOOL=OFF")
           set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DPLUGIN_USE_LOCALCONTENT:BOOL=OFF")
+          # Deviation from upstream: the SZ3 plugin's C++ build uses plain c++ and
+          # cannot find mpi.h when mpicc is the C compiler (FindMPI leaves the MPI
+          # include dirs empty).  Upstream never reached it because H5Pf.c failed first.
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DENABLE_SZ3:BOOL=OFF")
           OPTS
           sed -i "s|\${HDF5_REF}|${HDF5_REF}|;s|\${HDF5_SHA}|${HDF5_SHA}|" ${{ github.workspace }}/HDF5options.cmake
           cat ${{ github.workspace }}/HDF5options.cmake
