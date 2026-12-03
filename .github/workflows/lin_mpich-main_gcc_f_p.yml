@@ -139,9 +139,9 @@ jobs:
           cd ${{ github.workspace }}
           echo "MPICH: $MPICH_SHA"
           echo "HDF5:  hyoklee/hdf5 develop @ $HDF5_SHA"
-          if grep -n "error:" hdf5.log; then
+          # hdf5.log only has ctest progress; compiler output is in the LastBuild log
+          if grep -h "error:" build/Testing/Temporary/LastBuild_*.log hdf5.log; then
             echo "::error::HDF5 build errors against MPICH main $MPICH_SHA"
-            grep -n "MPI_Fint" hdf5.log | head || true
             exit 1
           fi
           echo "no build errors"
