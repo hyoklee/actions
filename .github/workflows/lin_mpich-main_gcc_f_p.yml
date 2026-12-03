@@ -1,0 +1,136 @@
+# Reproduce the HDFGroup/hdf5 daily "Parallel Mpich GCC-Release" job
+# (par-source.yml -> build_mpich_source.yml) against the hyoklee/hdf5 fork:
+# MPICH built from pmodels/mpich main, HDF5 develop with CMake/Ninja,
+# Release, HDF5_ENABLE_PARALLEL=ON, HDF5_BUILD_FORTRAN=ON, submitted to CDash.
+# See https://github.com/HDFGroup/hdf5/issues/6929
+name: lin mpich-main gcc f p
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main-
+
+jobs:
+  build:
+    name: Parallel Mpich GCC-Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout hdf5
+        uses: actions/checkout@v5
+        with:
+          repository: hyoklee/hdf5
+          ref: develop
+          path: hdfsrc
+
+      - name: checkout mpich
+        uses: actions/checkout@v5
+        with:
+          repository: pmodels/mpich
+          path: mpich
+          submodules: recursive
+
+      - name: install
+        run: |
+          sudo apt-get update
+          sudo apt-get install build-essential libtool libtool-bin ninja-build libaec0 libaec-dev
+
+      - name: mpich sha
+        run: |
+          echo "MPICH_SHA=$(git -C mpich rev-parse HEAD)" >> $GITHUB_ENV
+          echo "HDF5_SHA=$(git -C hdfsrc rev-parse --short=7 HEAD)" >> $GITHUB_ENV
+          git -C mpich log -1 --format='%H %ad %s' --date=short
+          git -C hdfsrc log -1 --format='%H %ad %s' --date=short
+
+      # Same configure line as HDFGroup/hdf5 .github/workflows/build_mpich_source.yml (Release)
+      - name: build mpich
+        run: |
+          cd mpich
+          ./autogen.sh
+          ./configure \
+            CC=gcc \
+            --prefix=${{ runner.workspace }}/mpich \
+            --enable-threads=multiple
+          make -j4
+          make install
+
+      - name: set path
+        run: |
+          echo "${{ runner.workspace }}/mpich/bin" >> $GITHUB_PATH
+          echo "LD_LIBRARY_PATH=${{ runner.workspace }}/mpich/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
+          echo "CC=${{ runner.workspace }}/mpich/bin/mpicc" >> $GITHUB_ENV
+          echo "FC=${{ runner.workspace }}/mpich/bin/mpif90" >> $GITHUB_ENV
+
+      - name: cmake
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: 4.5.1
+          ninjaVersion: latest
+
+      - name: mpi.h check
+        run: |
+          mpicc -show
+          echo "--- MPI_Fint / c2f visibility in mpi.h"
+          grep -n "MPI_Fint\|MPI_Comm_c2f\|mpi_fortran.h\|MPI_FORTRAN" ${{ runner.workspace }}/mpich/include/mpi.h || true
+          ls ${{ runner.workspace }}/mpich/include/
+          ls ${{ runner.workspace }}/mpich/lib/ | grep -i fort || true
+
+      - name: symlink ctest scripts
+        run: |
+          ln -sf ${{ github.workspace }}/hdfsrc/config/cmake/scripts/CTestScript.cmake ${{ github.workspace }}/CTestScript.cmake
+          ln -sf ${{ github.workspace }}/hdfsrc/config/cmake/scripts/HDF5config.cmake ${{ github.workspace }}/HDF5config.cmake
+
+      # Same options file as the "Create options file (MPICH)" step in par-source.yml
+      - name: options
+        run: |
+          cat > ${{ github.workspace }}/HDF5options.cmake <<'OPTS'
+          set (CTEST_DROP_SITE_INIT "my.cdash.org")
+          set (SITE_BUILDNAME_SUFFIX "hdf5-develop-${HDF5_SHA}")
+          set (ctest_test_args INCLUDE MPI_TEST)
+          set (MODEL "MPI")
+          set (GROUP "MPI")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} --log-level=VERBOSE")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DMPIEXEC_NUMPROC_FLAG:STRING=-n")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DMPIEXEC_MAX_NUMPROCS:STRING=2")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_ENABLE_PARALLEL:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_ENABLE_SUBFILING_VFD:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_BUILD_JAVA:BOOL=OFF")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_BUILD_CPP_LIB:BOOL=OFF")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_BUILD_FORTRAN:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DHDF5_ENABLE_PLUGIN_SUPPORT:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DPLUGIN_USE_EXTERNAL:BOOL=ON")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DLIBAEC_USE_LOCALCONTENT:BOOL=OFF")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DZLIB_USE_LOCALCONTENT:BOOL=OFF")
+          set (ADD_BUILD_OPTIONS "${ADD_BUILD_OPTIONS} -DPLUGIN_USE_LOCALCONTENT:BOOL=OFF")
+          OPTS
+          sed -i "s/\${HDF5_SHA}/${HDF5_SHA}/" ${{ github.workspace }}/HDF5options.cmake
+          cat ${{ github.workspace }}/HDF5options.cmake
+
+      - name: ctest
+        run: |
+          cd ${{ github.workspace }}
+          ctest -S HDF5config.cmake,CTEST_SITE_EXT=GH-hyoklee/hdf5-MPICH-main,LOCAL_SUBMIT=ON,NINJA=TRUE,BUILD_GENERATOR=Unix,CTEST_SOURCE_NAME=hdfsrc -C Release -O hdf5.log
+        continue-on-error: true
+
+      - name: log
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mpich-main-log
+          path: ${{ github.workspace }}/hdf5.log
+          if-no-files-found: error
+
+      # Unlike the upstream job, fail the workflow when the build reports errors
+      - name: check
+        run: |
+          cd ${{ github.workspace }}
+          echo "MPICH: $MPICH_SHA"
+          echo "HDF5:  hyoklee/hdf5 develop @ $HDF5_SHA"
+          if grep -n "error:" hdf5.log; then
+            echo "::error::HDF5 build errors against MPICH main $MPICH_SHA"
+            grep -n "MPI_Fint" hdf5.log | head || true
+            exit 1
+          fi
+          echo "no build errors"
