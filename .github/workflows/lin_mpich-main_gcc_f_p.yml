@@ -1,13 +1,4 @@
-          # hdf5.log only has ctest progress; compiler output is in the LastBuild log
-          if grep -h "error:" build/Testing/Temporary/LastBuild_*.log hdf5.log; then
-            echo "::error::HDF5 build errors against MPICH main $MPICH_SHA"
-            exit 1
-          fi          # hdf5.log only has ctest progress; compiler output is in the LastBuild log
-          if grep -h "error:" build/Testing/Temporary/LastBuild_*.log hdf5.log; then
-            echo "::error::HDF5 build errors against MPICH main $MPICH_SHA"
-            exit 1
-          fi
-          echo "no build errors"# Reproduce the HDFGroup/hdf5 daily "Parallel Mpich GCC-Release" job
+# Reproduce the HDFGroup/hdf5 daily "Parallel Mpich GCC-Release" job
 # (par-source.yml -> build_mpich_source.yml) against the hyoklee/hdf5 fork:
 # MPICH built from pmodels/mpich main, HDF5 develop with CMake/Ninja,
 # Release, HDF5_ENABLE_PARALLEL=ON, HDF5_BUILD_FORTRAN=ON, submitted to CDash.
