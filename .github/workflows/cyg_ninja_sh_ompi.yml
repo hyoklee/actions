@@ -13,7 +13,7 @@ jobs:
       - name: get
         uses: actions/checkout@v7
         with:
-          repository: hyoklee/hdf5
+          repository: HDFGroup/hdf5
           path: .
       - name: set
         uses: cygwin/cygwin-install-action@master

@@ -13,7 +13,7 @@ jobs:
       - name: get
         uses: actions/checkout@v7
         with:
-          repository: hyoklee/hdf5
+          repository: HDFGroup/hdf5
           path: .
       - name: set
         uses: cygwin/cygwin-install-action@master
@@ -27,7 +27,7 @@ jobs:
           which perl
           cmake -G Ninja \
            -DSITE:STRING=cyg \
-           -DBUILDNAME:STRING="hk/ninja/ompi" \
+           -DBUILDNAME:STRING="ninja/ompi" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
            -DCMAKE_SYSTEM_NAME="Linux" \
            -DCMAKE_C_COMPILER=/usr/bin/mpicc \
