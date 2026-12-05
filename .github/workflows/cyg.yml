@@ -1,4 +1,4 @@
-name: cyg ninja sz zl
+name: cyg ninja sz zl pl
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
       - name: get
         uses: actions/checkout@v7
         with:
-          repository: HDFGroup/hdf5
+          repository: hyoklee/hdf5
       - name: install
         uses: cygwin/cygwin-install-action@master
         with:
@@ -27,10 +27,11 @@ jobs:
           env
           cmake -G Ninja \
            -DSITE:STRING=cyg \
-           -DBUILDNAME:STRING="ninja/sz/zl" \
+           -DBUILDNAME:STRING="hk/ninja/sz/zl/pl" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
            -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
            -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
+           -DHDF5_ENABLE_PLUGIN_SUPPORT:BOOL=ON \
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
