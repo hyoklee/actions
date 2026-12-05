@@ -21,10 +21,13 @@ jobs:
           packages: cmake gcc-fortran libhwloc-devel libevent-devel ninja openmpi libopenmpi-devel perl zlib-devel
       - name: test
         run: |
+          export CYGWIN_NOWINPATH=1
           export PATH=/usr/bin:$PATH
+          export CYGWIN=winsymlinks:native
           mkdir build
           cd build
           which perl
+          env
           cmake -G Ninja \
            -DSITE:STRING=cyg \
            -DBUILDNAME:STRING="hk/ninja/p" \
@@ -35,4 +38,4 @@ jobs:
            -DHDF5_ENABLE_PARALLEL:BOOL=ON \
            ..
           ctest -D Experimental
-        shell: C:\cygwin\bin\bash.exe --login --norc -eo pipefail -o igncr '{0}'
+        shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
