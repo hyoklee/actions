@@ -21,9 +21,7 @@ jobs:
           packages: cmake gcc-fortran libhwloc-devel libevent-devel ninja openmpi libopenmpi-devel perl zlib-devel
       - name: test
         run: |
-          export CYGWIN_NOWINPATH=1
           export PATH=/usr/bin:$PATH
-          export CYGWIN=winsymlinks:native
           mkdir build
           cd build
           which perl
