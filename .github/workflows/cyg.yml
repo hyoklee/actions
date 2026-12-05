@@ -13,7 +13,7 @@ jobs:
       - name: get
         uses: actions/checkout@v7
         with:
-          repository: hyoklee/hdf5
+          repository: HDFGroup/hdf5
       - name: install
         uses: cygwin/cygwin-install-action@master
         with:
@@ -27,7 +27,7 @@ jobs:
           env
           cmake -G Ninja \
            -DSITE:STRING=cyg \
-           -DBUILDNAME:STRING="hk/ninja/sz/zl" \
+           -DBUILDNAME:STRING="ninja/sz/zl" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
            -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
            -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
