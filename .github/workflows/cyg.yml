@@ -33,6 +33,7 @@ jobs:
            -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
            -DHDF5_ENABLE_PLUGIN_SUPPORT:BOOL=ON \
            -DPLUGIN_USE_EXTERNAL:BOOL=ON \
+           -DHDF5_ALLOW_EXTERNAL_SUPPORT=GIT \
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
