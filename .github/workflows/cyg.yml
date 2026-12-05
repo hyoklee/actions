@@ -17,7 +17,7 @@ jobs:
       - name: install
         uses: cygwin/cygwin-install-action@master
         with:
-          packages: cmake gcc-fortran libaec-devel libjpeg-devel make ninja perl zlib-devel
+          packages: cmake gcc-fortran gcc-g++ libaec-devel libjpeg-devel make ninja perl zlib-devel
       - name: test
         run: |
           export PATH=/usr/bin:$PATH
