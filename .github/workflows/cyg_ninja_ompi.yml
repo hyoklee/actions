@@ -13,7 +13,7 @@ jobs:
       - name: get
         uses: actions/checkout@v7
         with:
-          repository: HDFGroup/hdf5
+          repository: hyoklee/hdf5
           path: .
       - name: set
         uses: cygwin/cygwin-install-action@master
@@ -27,7 +27,7 @@ jobs:
           which perl
           cmake -G Ninja \
            -DSITE:STRING=cyg \
-           -DBUILDNAME:STRING="ninja/ompi" \
+           -DBUILDNAME:STRING="hk/ninja/p" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
            -DCMAKE_SYSTEM_NAME="Linux" \
            -DCMAKE_C_COMPILER=/usr/bin/mpicc \
@@ -35,4 +35,4 @@ jobs:
            -DHDF5_ENABLE_PARALLEL:BOOL=ON \
            ..
           ctest -D Experimental
-        shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
+        shell: C:\cygwin\bin\bash.exe --login --norc -eo pipefail -o igncr '{0}'
