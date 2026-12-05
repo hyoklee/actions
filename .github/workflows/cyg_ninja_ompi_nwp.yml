@@ -2,7 +2,7 @@ name: cyg ninja ompi nwp
 
 on:
   push:
-    branches: main
+    branches: main-
 
 jobs:
   test:

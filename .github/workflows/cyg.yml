@@ -1,30 +1,34 @@
-name: cwin h5
+name: cyg ninja
 
 on:
   push:
-    branches: [ main- ]
+    branches: main
 
 jobs:
   test:
     runs-on: windows-latest
     steps:
-      - name: Clean up PATH
+      - name: git
+        run: git config --global core.autocrlf input
+      - name: get
+        uses: actions/checkout@v7
+        with:
+          repository: hyoklee/hdf5
+      - name: install
         uses: cygwin/cygwin-install-action@master
         with:
           packages: cmake gcc-fortran libjpeg-devel make ninja perl zlib-devel
-      - name: Run cmake
+      - name: test
         run: |
-          git config --global core.autocrlf input
-          git clone https://github.com/HDFGroup/hdf5
-          cd hdf5
           export PATH=/usr/bin:$PATH
           mkdir build
           cd build
           which perl
+          env
           cmake -G Ninja \
-           -D CMAKE_SYSTEM_NAME="Linux" \
-           -D BUILD_SHARED_LIBS:BOOL=OFF \
-           -D CTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
-           -D SITE:STRING=cwin ..
+           -DSITE:STRING=cyg \
+           -DBUILDNAME:STRING="hk/ninja" \
+           -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
+           ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
