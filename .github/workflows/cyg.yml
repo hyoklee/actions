@@ -1,4 +1,4 @@
-name: cyg ninja
+name: cyg ninja sz zl
 
 on:
   push:
@@ -17,7 +17,7 @@ jobs:
       - name: install
         uses: cygwin/cygwin-install-action@master
         with:
-          packages: cmake gcc-fortran libjpeg-devel make ninja perl zlib-devel
+          packages: cmake gcc-fortran libaec-devellibjpeg-devel make ninja perl zlib-devel
       - name: test
         run: |
           export PATH=/usr/bin:$PATH
@@ -27,8 +27,10 @@ jobs:
           env
           cmake -G Ninja \
            -DSITE:STRING=cyg \
-           -DBUILDNAME:STRING="hk/ninja" \
+           -DBUILDNAME:STRING="hk/ninja/sz/zl" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
+           -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
+           -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
