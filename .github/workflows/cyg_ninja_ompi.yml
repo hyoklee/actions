@@ -1,4 +1,4 @@
-name: cwin ninja ompi
+name: cwin ninja sz zl ompi
 
 on:
   push:
@@ -18,7 +18,7 @@ jobs:
       - name: set
         uses: cygwin/cygwin-install-action@master
         with:
-          packages: cmake gcc-fortran libhwloc-devel libevent-devel ninja openmpi libopenmpi-devel perl zlib-devel
+          packages: cmake gcc-fortran libaec-devel libevent-devel libhwloc-devel libopenmpi-devel ninja openmpi  perl zlib-devel
       - name: test
         run: |
           export PATH=/usr/bin:$PATH
@@ -33,6 +33,8 @@ jobs:
            -DCMAKE_C_COMPILER=/usr/bin/mpicc \
            -DCMAKE_CXX_COMPILER=/usr/bin/mpicxx \
            -DHDF5_ENABLE_PARALLEL:BOOL=ON \
+           -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
+           -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
            -DMPIEXEC_MAX_NUMPROCS:STRING=2 \
            ..
           ctest -D Experimental
