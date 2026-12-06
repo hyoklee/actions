@@ -2,7 +2,7 @@ name: cyg ninja sz zl pl
 
 on:
   push:
-    branches: main
+    branches: main-
 
 jobs:
   test:
