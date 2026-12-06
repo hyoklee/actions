@@ -2,7 +2,7 @@ name: cwin ninja ompi
 
 on:
   push:
-    branches: main-
+    branches: main
 
 jobs:
   test:
@@ -30,7 +30,6 @@ jobs:
            -DSITE:STRING=cyg \
            -DBUILDNAME:STRING="hk/ninja/p" \
            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
-           -DCMAKE_SYSTEM_NAME="Linux" \
            -DCMAKE_C_COMPILER=/usr/bin/mpicc \
            -DCMAKE_CXX_COMPILER=/usr/bin/mpicxx \
            -DHDF5_ENABLE_PARALLEL:BOOL=ON \
