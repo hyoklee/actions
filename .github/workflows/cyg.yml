@@ -39,3 +39,12 @@ jobs:
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
+      - name: log
+        if: always()
+        run: |
+          export PATH=/usr/bin:$PATH
+          cd build
+          grep -n -B2 -A30 -E "^FAILED|ninja: " Testing/Temporary/LastBuild_*.log | head -400 || true
+          tail -n 40 Testing/Temporary/LastBuild_*.log
+          ls bin | wc -l
+        shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
