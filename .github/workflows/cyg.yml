@@ -35,7 +35,7 @@ jobs:
            -DPLUGIN_USE_EXTERNAL:BOOL=ON \
            -DHDF5_ALLOW_EXTERNAL_SUPPORT=GIT \
            -DHDF5_FILTER_PLUGINS_GIT_URL=https://github.com/hyoklee/hdf5_plugins.git \
-           -DHDF5_FILTER_PLUGINS_GIT_TAG=cygwin \
+           -DHDF5_FILTER_PLUGINS_GIT_TAG=master \
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
