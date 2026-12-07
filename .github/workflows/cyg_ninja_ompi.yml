@@ -1,4 +1,4 @@
-name: cwin ninja sz zl ompi
+name: cwin ninja sz zl ompi pl
 
 on:
   push:
@@ -36,6 +36,10 @@ jobs:
            -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
            -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
            -DMPIEXEC_MAX_NUMPROCS:STRING=2 \
+           -DPLUGIN_USE_EXTERNAL:BOOL=ON \
+           -DHDF5_ALLOW_EXTERNAL_SUPPORT=GIT \
+           -DHDF5_FILTER_PLUGINS_GIT_URL=https://github.com/hyoklee/hdf5_plugins.git \
+           -DHDF5_FILTER_PLUGINS_GIT_TAG=cygwin \
            ..
           ctest -D Experimental
         shell: C:\cygwin\bin\bash.exe -eo pipefail -o igncr '{0}'
