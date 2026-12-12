@@ -53,7 +53,7 @@ jobs:
           # (CMake 4 rejects aws-c-common's shared-library export), against
           # OpenSSL 3.5 (aws-c-cal needs headers LibreSSL lacks).
           prepare: |
-            pkg_add cmake openssl%3.5 libaec
+            pkg_add cmake git libaec openssl%3.5
             O=/usr/local/lib/eopenssl35
             OSSL="-DOPENSSL_INCLUDE_DIR=/usr/local/include/eopenssl35 -DOPENSSL_CRYPTO_LIBRARY=$O/libcrypto.so.37.0 -DOPENSSL_SSL_LIBRARY=$O/libssl.so.37.0 -Dcrypto_INCLUDE_DIR=/usr/local/include/eopenssl35 -Dcrypto_LIBRARY=$O/libcrypto.so.37.0 -Dcrypto_SHARED_LIBRARY=$O/libcrypto.so.37.0"
             mkdir -p /tmp/aws && cd /tmp/aws
