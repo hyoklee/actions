@@ -106,7 +106,6 @@ jobs:
               -DPLUGIN_USE_EXTERNAL:BOOL=ON \
               -DHDF5_ALLOW_EXTERNAL_SUPPORT=GIT \
               -DHDF5_FILTER_PLUGINS_GIT_URL=https://github.com/hyoklee/hdf5_plugins.git \
-              -DHDF5_FILTER_PLUGINS_GIT_TAG=cygwin \
               ..
             export HDF5_ROS3_TEST_BUCKET_URL=http://192.168.122.2:9001/$S3_BUCKET
             export AWS_ENDPOINT_URL=http://192.168.122.2:9001
