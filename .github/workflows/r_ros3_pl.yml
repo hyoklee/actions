@@ -105,6 +105,7 @@ jobs:
               -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
               -DHDF5_ENABLE_ROS3_VFD:BOOL=ON \
               -DHDF5_FILTER_PLUGINS_GIT_URL=https://github.com/hyoklee/hdf5_plugins.git \
+              -DHDF5_FILTER_PLUGINS_GIT_TAG=cygwin \
               -DPLUGIN_USE_EXTERNAL:BOOL=ON \
               -DSITE:STRING=obsd-8.0 \
               ..
