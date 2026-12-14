@@ -1,0 +1,66 @@
+name: alp f dbg
+
+# Builds only the HDF5 Fortran test on Alpine and runs it under gdb.
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: hdf5 repository
+        default: hyoklee/hdf5
+      ref:
+        description: branch, tag or SHA
+        default: develop
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/alp_f_dbg.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || 'hyoklee/hdf5' }}
+          ref: ${{ inputs.ref || 'develop' }}
+
+      - name: setup alpine
+        uses: jirutka/setup-alpine@v1
+        with:
+          arch: x86_64
+          packages: >
+            build-base
+            cmake
+            gfortran
+            gdb
+            musl-dbg
+      - name: build
+        run: |
+          git config --global --add safe.directory "$PWD" || true
+          mkdir build
+          cd build
+          cmake -DHDF5_BUILD_FORTRAN=ON \
+            -DHDF5_BUILD_TOOLS=OFF \
+            -DHDF5_BUILD_EXAMPLES=OFF \
+            -DHDF5_BUILD_HL_LIB=OFF \
+            -DCMAKE_C_FLAGS=-g \
+            -DCMAKE_Fortran_FLAGS=-g \
+             ..
+          cmake --build . --target testhdf5_fortran -j 4
+        shell: alpine.sh --root {0}
+      - name: run
+        run: |
+          cd build
+          ulimit -a
+          echo "=== plain run ==="
+          ./bin/testhdf5_fortran > plain.out 2>&1 && echo "plain: PASS" || echo "plain: FAIL rc=$?"
+          tail -n 25 plain.out
+          echo "=== unlimited stack ==="
+          (ulimit -s unlimited && ./bin/testhdf5_fortran > big.out 2>&1) && echo "bigstack: PASS" || echo "bigstack: FAIL rc=$?"
+          tail -n 8 big.out
+          echo "=== gdb ==="
+          gdb -batch -ex run -ex bt -ex 'info registers rsp rip' -ex 'frame 0' -ex 'info locals' \
+            -ex 'info proc mappings' ./bin/testhdf5_fortran 2>&1 | tail -n 150
+        shell: alpine.sh --root {0}
