@@ -2,7 +2,7 @@ name: obsd-8.0 h5 r ros3 pl
 
 on:
   push:
-    branches: main
+    branches: main-
   workflow_dispatch:
 
 jobs:
