@@ -61,6 +61,6 @@ jobs:
           (ulimit -s unlimited && ./bin/testhdf5_fortran > big.out 2>&1) && echo "bigstack: PASS" || echo "bigstack: FAIL rc=$?"
           tail -n 8 big.out
           echo "=== gdb ==="
-          gdb -batch -ex run -ex bt -ex 'info registers rsp rip' -ex 'frame 0' -ex 'info locals' \
-            -ex 'info proc mappings' ./bin/testhdf5_fortran 2>&1 | tail -n 150
+          gdb -batch -ex 'set startup-with-shell off' -ex run -ex 'bt 40' -ex 'bt full 14' \
+            ./bin/testhdf5_fortran 2>&1 | tail -n 250
         shell: alpine.sh --root {0}
