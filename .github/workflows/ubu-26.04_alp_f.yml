@@ -12,7 +12,8 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
         with:
-          repository: HDFGroup/hdf5
+          repository: hyoklee/hdf5
+          ref: fix-h5g-get-name-by-addr-overflow
 
       # jirutka/setup-alpine@v1 runs `sudo -E`, which sudo-rs on Ubuntu 26.04
       # ignores (https://github.com/jirutka/setup-alpine/issues/39). This is
@@ -31,8 +32,8 @@ jobs:
         run: |
           mkdir build
           cd build
-          cmake -DSITE:STRING=alp \
-            -DBUILDNAME:STRING="ubu-26.04/r/f" \
+          cmake -DSITE:STRING=alp.ubu-26.04 \
+            -DBUILDNAME:STRING="hk/375/r/f" \
             -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
             -DCTEST_DROP_LOCATION_INIT="/submit.php?project=HDF5" \
             -DHDF5_BUILD_FORTRAN=ON \
