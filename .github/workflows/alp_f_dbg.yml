@@ -1,6 +1,7 @@
 name: alp f dbg
 
-# Builds only the HDF5 Fortran test on Alpine and runs it under gdb.
+# Builds the HDF5 C and Fortran library tests on Alpine and runs them,
+# the Fortran one also under gdb.
 on:
   workflow_dispatch:
     inputs:
@@ -10,11 +11,6 @@ on:
       ref:
         description: branch, tag or SHA
         default: develop
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/alp_f_dbg.yml
 
 jobs:
   build:
@@ -48,7 +44,7 @@ jobs:
             -DCMAKE_C_FLAGS=-g \
             -DCMAKE_Fortran_FLAGS=-g \
              ..
-          cmake --build . --target testhdf5_fortran -j 4
+          cmake --build . --target testhdf5_fortran testhdf5 -j 4
         shell: alpine.sh --root {0}
       - name: run
         run: |
@@ -60,6 +56,10 @@ jobs:
           echo "=== unlimited stack ==="
           (ulimit -s unlimited && ./bin/testhdf5_fortran > big.out 2>&1) && echo "bigstack: PASS" || echo "bigstack: FAIL rc=$?"
           tail -n 8 big.out
+          echo "=== C testhdf5 ==="
+          ./bin/testhdf5 > c.out 2>&1 && echo "testhdf5: PASS" || echo "testhdf5: FAIL rc=$?"
+          grep -iE "refer|error|fail" c.out | head -n 40
+          tail -n 6 c.out
           echo "=== gdb ==="
           gdb -batch -ex 'set startup-with-shell off' -ex run -ex 'bt 40' -ex 'bt full 14' \
             ./bin/testhdf5_fortran 2>&1 | tail -n 250
