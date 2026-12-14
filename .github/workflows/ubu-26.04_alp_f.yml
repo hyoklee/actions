@@ -1,0 +1,41 @@
+name: ubu-26.04 alp f
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          repository: HDFGroup/hdf5
+
+      # jirutka/setup-alpine@v1 runs `sudo -E`, which sudo-rs on Ubuntu 26.04
+      # ignores (https://github.com/jirutka/setup-alpine/issues/39). This is
+      # the head commit of the unmerged fix, jirutka/setup-alpine#35, which
+      # uses `sudo --preserve-env=<list>` instead.
+      - name: setup alpine
+        uses: zachsplat/setup-alpine@7417a92bb4e0954e457f3f6798c5d549ea7df3d6
+        with:
+          arch: x86_64
+          packages: >
+            build-base
+            libgit2-dev
+            cmake
+            gfortran
+      - name: run script
+        run: |
+          mkdir build
+          cd build
+          cmake -DSITE:STRING=alp \
+            -DBUILDNAME:STRING="ubu-26.04/r/f" \
+            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
+            -DCTEST_DROP_LOCATION_INIT="/submit.php?project=HDF5" \
+            -DHDF5_BUILD_FORTRAN=ON \
+             ..
+          ctest -D Experimental -C Release
+        shell: alpine.sh --root {0}
