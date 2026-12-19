@@ -3,7 +3,7 @@ name: ubu-26.04 alp f
 on:
   push:
     branches:
-      - main
+      - main-
 
 jobs:
   build:
