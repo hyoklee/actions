@@ -505,6 +505,11 @@ jobs:
           prepare: |
             # clang: the base compiler is an older gcc, the Clang presets
             # use clang, and jextract needs libclang with either compiler.
+            # The JDK packages need the X11 libraries of the xbase set, which
+            # the VM image does not have.
+            ftp -o /tmp/xbase.tar.xz https://cdn.netbsd.org/pub/NetBSD/NetBSD-11.1/amd64/binary/sets/xbase.tar.xz
+            tar -C / -xJpf /tmp/xbase.tar.xz
+            rm /tmp/xbase.tar.xz
             /usr/sbin/pkg_add cmake git clang ${{ matrix.jdk }}
           run: |
             JOB=${{ matrix.impl }}
