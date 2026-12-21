@@ -62,6 +62,13 @@ jobs:
               git clone https://github.com/openjdk/jextract /tmp/jextract-src
               cd /tmp/jextract-src
               git checkout a2bc4e427842bfcc350ea873e90427440b3eed92
+              # jextract expects libclang to give unnamed records an empty
+              # name, as LLVM <= 15 did.  Newer LLVM returns
+              # "struct (unnamed at file:line:col)", which ends up verbatim in
+              # the generated Java.  Map those names back to "".
+              C=src/main/java/org/openjdk/jextract/clang/Cursor.java
+              perl -pi -e 's/return LibClang\.CXStrToString\(spelling\);/String s = LibClang.CXStrToString(spelling); return (s.contains("(unnamed") || s.contains("(anonymous")) ? "" : s;/' $C
+              grep -n "(unnamed" $C
               J=/tmp/jextract-build
               mkdir -p $J/classes $J/libs $J/conf/jextract $J/jmods
               find src/main/java -name '*.java' > $J/sources.txt
