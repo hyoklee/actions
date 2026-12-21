@@ -9,7 +9,7 @@ name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 #         upstream binary for OpenBSD, so jextract is built from source.
 #   maven-jni, maven-ffm - the Maven artifacts of the PR, built and checked
 #         with the steps of its maven-staging.yml.
-# FreeBSD 15.2 (JDK 25, 27) and NetBSD 11.1 (JDK 25): maven-jni, maven-ffm.
+# FreeBSD 15.2 (JDK 25, 27) and NetBSD 11.1 (JDK 25; pkgsrc clang and newest pkgsrc gcc): maven-jni, maven-ffm.
 on:
   workflow_dispatch:
   push:
@@ -467,7 +467,7 @@ jobs:
   # The same Maven artifact steps on NetBSD 11.1, for the netbsd-<arch> part
   # of the fix, with the JDK and (if there is one) jextract from pkgsrc.
   netbsd:
-    name: nbsd-11.1 x86_64 jdk${{ matrix.jdk }} ${{ matrix.impl }}
+    name: nbsd-11.1 x86_64 ${{ matrix.cc }} jdk${{ matrix.jdk }} ${{ matrix.impl }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -476,6 +476,9 @@ jobs:
         impl: [maven-jni, maven-ffm]
         # openjdk25 is the newest JDK in pkgsrc.
         jdk: [25]
+        # clang: pkgsrc clang with the PR's Clang presets.
+        # gcc: the newest pkgsrc gcc with its GNUC presets.
+        cc: [clang, gcc]
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -489,11 +492,24 @@ jobs:
           release: "11.1"
           arch: x86_64
           prepare: |
-            # clang: the base compiler is gcc, the Maven presets use clang,
-            # and jextract needs libclang.
+            # clang: the base compiler is an older gcc, the Clang presets
+            # use clang, and jextract needs libclang with either compiler.
             /usr/sbin/pkg_add cmake git clang openjdk${{ matrix.jdk }}
           run: |
             JOB=${{ matrix.impl }}
+            TC=Clang
+            if [ "${{ matrix.cc }}" = gcc ]; then
+              # The newest gcc that pkgsrc has a binary package of.
+              for v in 16 15 14; do
+                /usr/sbin/pkg_add gcc$v && break
+              done
+              GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | sort -V | tail -1)"
+              # The GNUC presets call plain gcc and g++.
+              export PATH="$GCC_HOME/bin:$PATH"
+              TC=GNUC
+              gcc --version
+              which gcc g++
+            fi
             IMPL=${JOB#maven-}
             cc --version
             export JAVA_HOME=/usr/pkg/java/openjdk${{ matrix.jdk }}
@@ -597,11 +613,11 @@ jobs:
 
               # Set preset name
               if [ "$IMPL" = ffm ]; then
-                PRESET=ci-MinShar-Clang-Maven-FFM-Snapshot
+                PRESET=ci-MinShar-$TC-Maven-FFM-Snapshot
                 POM_DIR=java/hdf/hdf5lib
                 WANT=org/hdfgroup/javahdf5/hdf5_h.class
               else
-                PRESET=ci-MinShar-Clang-Maven-Snapshot
+                PRESET=ci-MinShar-$TC-Maven-Snapshot
                 POM_DIR=java/src-jni/hdf/hdf5lib
                 WANT=hdf/hdf5lib/H5.class
               fi
@@ -678,7 +694,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nbsd-11.1-jdk${{ matrix.jdk }}-${{ matrix.impl }}
+          name: nbsd-11.1-${{ matrix.cc }}-jdk${{ matrix.jdk }}-${{ matrix.impl }}
           path: ${{ runner.workspace }}/maven-artifacts
           if-no-files-found: warn
 
