@@ -516,10 +516,17 @@ jobs:
             TC=Clang
             if [ "${{ matrix.cc }}" = gcc ]; then
               # The newest gcc that pkgsrc has a binary package of.
+              # Retried: a mirror answered 503 for gcc14 once.
               for v in 16 15 14 13; do
-                /usr/sbin/pkg_add gcc$v && break
+                for try in 1 2 3; do
+                  /usr/sbin/pkg_add gcc$v && break 2
+                  sleep 20
+                done
               done
-              GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | sort -V | tail -1)"
+              GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | tail -1)"
+              # The GNUC presets are enabled on Linux hosts only.
+              sed -i.bak 's/"rhs": "Linux"/"rhs": "NetBSD"/' config/cmake-presets/hidden-presets.json
+              grep -n '"rhs"' config/cmake-presets/hidden-presets.json
               # The GNUC presets call cc and c++, which are the base gcc.
               mkdir -p /tmp/gccbin
               ln -sf "$GCC_HOME/bin/gcc" /tmp/gccbin/cc
@@ -530,6 +537,11 @@ jobs:
             IMPL=${JOB#maven-}
             cc --version
             export JAVA_HOME=/usr/pkg/java/${{ matrix.jdk }}
+            # oracle-jdk25 is a Linux binary.
+            if file "$JAVA_HOME/bin/java" | grep -q Linux; then
+              modload compat_linux || true
+              modstat | grep -i linux || true
+            fi
             # Which system the JVM believes it runs on.
             file "$JAVA_HOME/bin/java" || true
             "$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | grep -E "os\.(name|arch|version)" || true
