@@ -145,8 +145,6 @@ jobs:
                 find "$BUILD_ROOT" -path "*/$POM_DIR/$p" -exec cp {} "$ART/" \;
               done
               ls -la "$ART"
-              # Only the artifacts are copied back to the runner.
-              rm -rf "$BUILD_ROOT/_deps"
 
               # The checks below all run, so one failure doesn't hide the
               # others; the job fails at the end if any of them failed.
@@ -180,7 +178,11 @@ jobs:
               # Load native libraries from the Maven JARs
               bash .github/scripts/test-native-bundles.sh "$ART" ||
                 { echo "FAIL: test-native-bundles.sh"; fail=1; }
-              exit $fail
+              # The VM is only copied back when this script succeeds, so
+              # pass the result to the "check maven result" step instead.
+              echo $fail > "$WS/maven.rc"
+              rm -rf "$WS/build"
+              exit 0
             fi
 
             mkdir build
@@ -224,3 +226,7 @@ jobs:
           name: obsd-8.0-${{ matrix.impl }}
           path: ${{ runner.workspace }}/maven-artifacts
           if-no-files-found: warn
+
+      - name: check maven result
+        if: startsWith(matrix.impl, 'maven-')
+        run: exit "$(cat "${{ runner.workspace }}/maven.rc")"
