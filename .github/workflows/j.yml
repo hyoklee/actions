@@ -30,7 +30,7 @@ jobs:
           prepare: |
             pkg_add cmake libaec
             # %21 picks the 21 branch; fall back if 8.0 ships another one.
-            pkg_add jdk%21 || pkg_add jdk%25 || pkg_add jdk%17
+            pkg_add jdk%25
           run: |
             cc --version
             export JAVA_HOME="$(ls -d /usr/local/jdk-* | tail -1)"
