@@ -524,9 +524,6 @@ jobs:
                 done
               done
               GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | tail -1)"
-              # The GNUC presets are enabled on Linux hosts only.
-              sed -i.bak 's/"rhs": "Linux"/"rhs": "NetBSD"/' config/cmake-presets/hidden-presets.json
-              grep -n '"rhs"' config/cmake-presets/hidden-presets.json
               # The GNUC presets call cc and c++, which are the base gcc.
               mkdir -p /tmp/gccbin
               ln -sf "$GCC_HOME/bin/gcc" /tmp/gccbin/cc
