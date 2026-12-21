@@ -663,8 +663,7 @@ jobs:
                 cmake --workflow --preset="$PRESET" --fresh
               fi
               echo "jextract used for the build: $JX"
-              grep "^CMAKE_C_COMPILER:" "$BUILD_ROOT/CMakeCache.txt"
-              grep -m1 "compiler identification" "$BUILD_ROOT/CMakeFiles/CMakeConfigureLog.yaml" || true
+              grep "^CMAKE_C_COMPILER" "$BUILD_ROOT/CMakeCache.txt" || true
 
               # Collect Maven artifacts
               mkdir -p "$ART"
