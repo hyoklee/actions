@@ -90,7 +90,7 @@ jobs:
               $JEXTRACT_HOME/bin/jextract --version
               # HDF5_ENABLE_JNI defaults to ON, so FFM has to be asked for.
               # Ninja: jextract writes files such as H5Aiterate1$op.java, and
-              # BSD make expands the $ that cmake puts in prerequisite
+              # BSD make expands the $$ that cmake puts in prerequisite
               # lists a second time ("don't know how to make
               # H5Aiterate1p.java").
               pkg_add ninja
@@ -119,6 +119,15 @@ jobs:
               ..
             # Fail if cmake picked the other implementation.
             grep "^HDF5_JAVA_IMPLEMENTATION:STRING=$EXPECT$" CMakeCache.txt
+            if [ "$IMPL" = ffm ]; then
+              # Compile the generated bindings first, so a jextract problem
+              # shows up before the long C build and with its output.
+              if ! cmake --build . --target javahdf5 > javahdf5.log 2>&1; then
+                grep -B2 -A6 -m 12 "error:" javahdf5.log || tail -60 javahdf5.log
+                sed -n "36,50p" java/jsrc/org/hdfgroup/javahdf5/H5L_info1_t.java
+                exit 1
+              fi
+            fi
             rc=0
             ctest -D Experimental -C Release -j2 --timeout 2400 || rc=$?
             if [ $rc -ne 0 ]; then
