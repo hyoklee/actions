@@ -70,7 +70,9 @@ jobs:
               # System.loadLibrary("clang") looks for the unversioned name.
               cp "$LIBCLANG" $J/libs/libclang.so
               cp "$CLANG_INC"/*.h $J/conf/jextract/
-              jmod create --class-path $J/classes --libs $J/libs \
+              # jextract --version reads the module version.
+              jmod create --module-version=25 \
+                --class-path $J/classes --libs $J/libs \
                 --conf $J/conf $J/jmods/org.openjdk.jextract.jmod
               # The image has its own java binary; keep it under /usr/local,
               # which is mounted wxallowed like the JDK package.
