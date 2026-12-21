@@ -72,7 +72,7 @@ jobs:
               # generated Java, which then does not compile.
               git clone https://github.com/hyoklee/jextract /tmp/jextract-src
               cd /tmp/jextract-src
-              git checkout 2d13a0e9939d62ff2790bf3327234425b74dc68c
+              git checkout 7071d02d068b3d0b7fa38a1db2dc8c05b6b6a82b
               J=/tmp/jextract-build
               mkdir -p $J/classes $J/libs $J/conf/jextract $J/jmods
               find src/main/java -name '*.java' > $J/sources.txt
@@ -243,7 +243,8 @@ jobs:
 
   # The same Maven artifact steps on FreeBSD, for the freebsd-<arch> part of
   # the fix, with JDK 25 and 27.  The ffm jobs use the FreeBSD java/jextract
-  # port if it works and hyoklee/jextract otherwise.
+  # port if it works and hyoklee/jextract otherwise.  The port (g20260826,
+  # libclang 19) fails the unnamed record test, so they end up on the fork.
   freebsd:
     name: fbsd-15.2 x86_64 jdk${{ matrix.jdk }} ${{ matrix.impl }}
     runs-on: ubuntu-latest
@@ -300,7 +301,7 @@ jobs:
               # generated Java, which then does not compile.
               git clone https://github.com/hyoklee/jextract /tmp/jextract-src
               cd /tmp/jextract-src
-              git checkout 2d13a0e9939d62ff2790bf3327234425b74dc68c
+              git checkout 7071d02d068b3d0b7fa38a1db2dc8c05b6b6a82b
               J=/tmp/jextract-build
               mkdir -p $J/classes $J/libs $J/conf/jextract $J/jmods
               find src/main/java -name '*.java' > $J/sources.txt
