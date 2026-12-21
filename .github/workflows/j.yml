@@ -9,7 +9,8 @@ name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 #         upstream binary for OpenBSD, so jextract is built from source.
 #   maven-jni, maven-ffm - the Maven artifacts of the PR, built and checked
 #         with the steps of its maven-staging.yml.
-# FreeBSD 15.2 (JDK 25, 27) and NetBSD 11.1 (JDK 25; pkgsrc clang and newest pkgsrc gcc): maven-jni, maven-ffm.
+# FreeBSD 15.2 (JDK 25, 27): maven-jni, maven-ffm.
+# NetBSD 11.1 (JDK 21; pkgsrc clang and newest packaged pkgsrc gcc): maven-jni.
 on:
   workflow_dispatch:
   push:
@@ -473,11 +474,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        impl: [maven-jni, maven-ffm]
-        # openjdk25 is the newest JDK in pkgsrc.
-        jdk: [25]
+        # openjdk21 is the newest native JDK with a binary package for
+        # NetBSD 11.1 (pkgsrc has lang/openjdk25, but no package of it is
+        # published), and there is no jextract package.  FFM and the
+        # jextract fork both need JDK 25, so only JNI can be tested here.
+        impl: [maven-jni]
+        jdk: [21]
         # clang: pkgsrc clang with the PR's Clang presets.
-        # gcc: the newest pkgsrc gcc with its GNUC presets.
+        # gcc: the newest pkgsrc gcc with a binary package (gcc14; the
+        # tree has gcc16) with its GNUC presets.
         cc: [clang, gcc]
     steps:
       - name: h5
@@ -500,7 +505,7 @@ jobs:
             TC=Clang
             if [ "${{ matrix.cc }}" = gcc ]; then
               # The newest gcc that pkgsrc has a binary package of.
-              for v in 16 15 14; do
+              for v in 16 15 14 13; do
                 /usr/sbin/pkg_add gcc$v && break
               done
               GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | sort -V | tail -1)"
