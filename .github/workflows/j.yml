@@ -1,6 +1,8 @@
-name: obsd-8.0 j pr6741
+name: obsd-8.0 j pr6741 fork
 
-# Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on OpenBSD 8.0.
+# Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on OpenBSD 8.0,
+# from the hyoklee/hdf5 branch obsd-java-native-maven: the PR plus the
+# OpenBSD fixes for its Maven native bundles.
 # OpenBSD has no bundled natives, so both jobs check that Hdf5NativeLoader
 # falls back to the libraries of the build on a platform without a
 # classifier:
@@ -29,8 +31,8 @@ jobs:
       - name: h5
         uses: actions/checkout@v6
         with:
-          repository: HDFGroup/hdf5
-          ref: refs/pull/6741/head
+          repository: hyoklee/hdf5
+          ref: obsd-java-native-maven
 
       - name: test
         uses: vmactions/openbsd-vm@v1
@@ -169,6 +171,13 @@ jobs:
               for lib in libhdf5.so libz.so libaec.so libsz.so; do
                 jar tf "$NATIVE_JAR" | grep "^natives/hdf5/[^/]*/$lib\$" > /dev/null ||
                   { echo "FAIL: hdf5-native has no $lib"; fail=1; }
+              done
+
+              # What ld.so has to resolve between the bundled libraries.
+              for f in libz.so libaec.so libsz.so libhdf5.so libhdf5_java.so; do
+                [ -e "$BUILD_ROOT/bin/$f" ] || continue
+                echo "== $f"
+                readelf -d "$BUILD_ROOT/bin/$f" | grep -E "NEEDED|SONAME|RPATH|RUNPATH"
               done
 
               # Run validation script
