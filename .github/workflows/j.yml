@@ -7,6 +7,8 @@ name: obsd-8.0 j pr6741
 #   jni - JNI bindings.
 #   ffm - FFM bindings.  There is no jextract package or upstream binary
 #         for OpenBSD, so the job builds jextract from source first.
+#   maven-jni, maven-ffm - the Maven artifacts of the PR, built and checked
+#         with the steps of its maven-staging.yml.
 on:
   workflow_dispatch:
   push:
@@ -21,7 +23,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        impl: [jni, ffm]
+        # maven-*: also build and check the Maven artifacts.
+        impl: [jni, ffm, maven-jni, maven-ffm]
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -37,7 +40,8 @@ jobs:
           prepare: |
             pkg_add cmake libaec git jdk%25
           run: |
-            IMPL=${{ matrix.impl }}
+            JOB=${{ matrix.impl }}
+            IMPL=${JOB#maven-}
             cc --version
             export JAVA_HOME="$(ls -d /usr/local/jdk-* | tail -1)"
             export PATH="$JAVA_HOME/bin:$PATH"
@@ -108,6 +112,76 @@ jobs:
               EXPECT=JNI
             fi
 
+            if [ "$JOB" != "$IMPL" ]; then
+              # ---- Maven artifacts ----
+              # The steps of the build-maven-artifacts job in the PR's
+              # .github/workflows/maven-staging.yml, with its presets and
+              # scripts.  Pull requests use the -Snapshot presets there.
+              pkg_add ninja bash maven libxml unzip
+
+              # Set preset name
+              if [ "$IMPL" = ffm ]; then
+                PRESET=ci-MinShar-Clang-Maven-FFM-Snapshot
+                POM_DIR=java/hdf/hdf5lib
+                WANT=org/hdfgroup/javahdf5/hdf5_h.class
+              else
+                PRESET=ci-MinShar-Clang-Maven-Snapshot
+                POM_DIR=java/src-jni/hdf/hdf5lib
+                WANT=hdf/hdf5lib/H5.class
+              fi
+              WS="$(cd .. && pwd)"
+              BUILD_ROOT="$WS/build/$PRESET"
+              ART="$WS/maven-artifacts"
+
+              # Build HDF5 with Maven support
+              cmake --workflow --preset="$PRESET" --fresh
+
+              # Collect Maven artifacts
+              mkdir -p "$ART"
+              find "$BUILD_ROOT" -name "*.jar" ! -name "*test*" \
+                ! -name "*H5Ex_*" -exec cp {} "$ART/" \;
+              for p in pom.xml pom-hdf5-native.xml pom-hdf5-jni-native.xml; do
+                find "$BUILD_ROOT" -path "*/$POM_DIR/$p" -exec cp {} "$ART/" \;
+              done
+              ls -la "$ART"
+              # Only the artifacts are copied back to the runner.
+              rm -rf "$BUILD_ROOT/_deps"
+
+              # The checks below all run, so one failure doesn't hide the
+              # others; the job fails at the end if any of them failed.
+              fail=0
+
+              # Validate artifacts
+              n=$(find "$ART" -name pom.xml | wc -l)
+              [ $n -eq 1 ] || { echo "FAIL: $n pom.xml, expected 1"; fail=1; }
+
+              # Verify JAR contents
+              HDF5_JAR=$(find "$ART" -name "jarhdf5*.jar" ! -name "*sources*" \
+                ! -name "*javadoc*" | head -1)
+              echo "HDF5 JAR: $HDF5_JAR"
+              jar tf "$HDF5_JAR" | grep "$WANT" > /dev/null ||
+                { echo "FAIL: no $WANT in $HDF5_JAR"; fail=1; }
+              for NATIVE_JAR in "$ART"/hdf5-*native-*.jar; do
+                echo "== $NATIVE_JAR"
+                jar tf "$NATIVE_JAR"
+                unzip -p "$NATIVE_JAR" META-INF/MANIFEST.MF
+              done
+              NATIVE_JAR=$(find "$ART" -name "hdf5-native-*.jar" | head -1)
+              for lib in libhdf5.so libz.so libaec.so libsz.so; do
+                jar tf "$NATIVE_JAR" | grep "^natives/hdf5/[^/]*/$lib\$" > /dev/null ||
+                  { echo "FAIL: hdf5-native has no $lib"; fail=1; }
+              done
+
+              # Run validation script
+              bash .github/scripts/validate-maven-artifacts.sh "$ART" ||
+                { echo "FAIL: validate-maven-artifacts.sh"; fail=1; }
+
+              # Load native libraries from the Maven JARs
+              bash .github/scripts/test-native-bundles.sh "$ART" ||
+                { echo "FAIL: test-native-bundles.sh"; fail=1; }
+              exit $fail
+            fi
+
             mkdir build
             cd build
             cmake \
@@ -140,3 +214,12 @@ jobs:
               cmake --build . 2>&1 | tail -150 || true
             fi
             exit $rc
+
+      # vmactions copies the workspace parent back from the VM.
+      - name: upload maven artifacts
+        if: always() && startsWith(matrix.impl, 'maven-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsd-8.0-${{ matrix.impl }}
+          path: ${{ runner.workspace }}/maven-artifacts
+          if-no-files-found: warn
