@@ -89,7 +89,12 @@ jobs:
               export LD_LIBRARY_PATH="$LLVM/lib"
               $JEXTRACT_HOME/bin/jextract --version
               # HDF5_ENABLE_JNI defaults to ON, so FFM has to be asked for.
-              JAVA_OPTS="-DHDF5_ENABLE_JNI:BOOL=OFF"
+              # Ninja: jextract writes files such as H5Aiterate1$op.java, and
+              # BSD make expands the $ that cmake puts in prerequisite
+              # lists a second time ("don't know how to make
+              # H5Aiterate1p.java").
+              pkg_add ninja
+              JAVA_OPTS="-G Ninja -DHDF5_ENABLE_JNI:BOOL=OFF"
               EXPECT=FFM
               BUILDNAME="pr6741/j/ffm/sz/zl"
             else
