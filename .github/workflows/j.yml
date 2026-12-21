@@ -1,51 +1,55 @@
-name: hdf4 j
+name: obsd-8.0 j pr6741
 
+# Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on OpenBSD 8.0.
+# OpenBSD has no bundled natives and no jextract, so this checks that the
+# JNI bindings still build and that Hdf5NativeLoader falls back to the
+# libraries of the build on a platform without a classifier.
 on:
   workflow_dispatch:
   push:
-    branches: [ main- ]
+    branches: [ main ]
+    paths: [ .github/workflows/j.yml ]
 
 jobs:
-  test: # make sure the action works on a clean machine without building
-    name: ${{ matrix.os.name }} ${{ matrix.os.architecture }} ${{ matrix.os.version }} on ${{ matrix.os.host }}
-    runs-on: ${{ matrix.os.host }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - name: openbsd
-            architecture: x86-64
-            version: '7.4'
-            host: ubuntu-latest
+  test:
+    name: obsd-8.0 x86_64 jni
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
-      - name: ${{ matrix.os.name }}
-        uses: cross-platform-actions/action@v0.22.0
-        env:
-          FOO: A
-          BAR: B
+      - name: h5
+        uses: actions/checkout@v6
         with:
-          environment_variables: FOO BAR
-          operating_system: ${{ matrix.os.name }}
-          architecture: ${{ matrix.os.architecture }}
-          version: '${{ matrix.os.version }}'
-          shell: bash
+          repository: HDFGroup/hdf5
+          ref: refs/pull/6741/head
+
+      - name: test
+        uses: vmactions/openbsd-vm@v1
+        with:
+          release: "8.0"
+          arch: x86_64
+          prepare: |
+            pkg_add cmake libaec
+            # %21 picks the 21 branch; fall back if 8.0 ships another one.
+            pkg_add jdk%21 || pkg_add jdk%25 || pkg_add jdk%17
           run: |
-            uname -a
-            echo $SHELL
-            pwd
-            ls -lah
-            whoami
-            env | sort
-            sudo pkg_add git
-            git clone https://github.com/HDFGroup/hdf4
-            cd hdf4
-            sudo pkg_add cmake
-            sudo pkg_add jpeg
-            sudo pkg_add jdk-17.0.8.7.1p0v0
-            export PATH=/usr/local/jdk-17/bin/:$PATH
+            cc --version
+            export JAVA_HOME="$(ls -d /usr/local/jdk-* | tail -1)"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            java -version
             mkdir build
             cd build
-            cmake -DHDF4_BUILD_FORTRAN:BOOL=OFF -D HDF4_BUILD_JAVA:BOOL=ON -D CTEST_DROP_SITE_INIT:STRING="my.cdash.org" -D SITE:STRING=j  ..
-            ctest -T Build --output-on-error -j
-            ctest -T Test --output-on-error -j
-            ctest -T Submit
+            # HDF5_ENABLE_JNI keeps JDK 25 from selecting FFM, which needs
+            # jextract.
+            cmake \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
+              -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" \
+              -DHDF5_BUILD_JAVA:BOOL=ON \
+              -DHDF5_ENABLE_JNI:BOOL=ON \
+              -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
+              -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
+              -DSITE:STRING="obsd-8.0" \
+              -DBUILDNAME:STRING="pr6741/j/sz/zl" \
+              ..
+            grep -E "HDF5_JAVA_IMPLEMENTATION|Java_JAVA_EXECUTABLE" CMakeCache.txt
+            ctest -D Experimental -C Release -j2 --timeout 2400
