@@ -88,12 +88,15 @@ jobs:
               # libclang's own dependencies (libLLVM, ...) live here.
               export LD_LIBRARY_PATH="$LLVM/lib"
               $JEXTRACT_HOME/bin/jextract --version
-              JAVA_OPTS=""
+              # HDF5_ENABLE_JNI defaults to ON, so FFM has to be asked for.
+              JAVA_OPTS="-DHDF5_ENABLE_JNI:BOOL=OFF"
+              EXPECT=FFM
               BUILDNAME="pr6741/j/ffm/sz/zl"
             else
               # HDF5_ENABLE_JNI keeps JDK 25 from selecting FFM.
               JAVA_OPTS="-DHDF5_ENABLE_JNI:BOOL=ON"
               BUILDNAME="pr6741/j/sz/zl"
+              EXPECT=JNI
             fi
 
             mkdir build
@@ -109,5 +112,6 @@ jobs:
               -DSITE:STRING="obsd-8.0" \
               -DBUILDNAME:STRING="$BUILDNAME" \
               ..
-            grep -E "HDF5_JAVA_IMPLEMENTATION|Java_JAVA_EXECUTABLE" CMakeCache.txt
+            # Fail if cmake picked the other implementation.
+            grep "^HDF5_JAVA_IMPLEMENTATION:STRING=$EXPECT$" CMakeCache.txt
             ctest -D Experimental -C Release -j2 --timeout 2400
