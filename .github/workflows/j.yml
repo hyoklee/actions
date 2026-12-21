@@ -114,4 +114,11 @@ jobs:
               ..
             # Fail if cmake picked the other implementation.
             grep "^HDF5_JAVA_IMPLEMENTATION:STRING=$EXPECT$" CMakeCache.txt
-            ctest -D Experimental -C Release -j2 --timeout 2400
+            rc=0
+            ctest -D Experimental -C Release -j2 --timeout 2400 || rc=$?
+            if [ $rc -ne 0 ]; then
+              # -D Experimental hides test output; show a few failures.
+              ctest -C Release --output-on-failure \
+                -R "JUnitFFM-TestH5Fffm|JUnit-TestH5$|H5_tutr_h5_crtdat|HDF5FileCreate" || true
+            fi
+            exit $rc
