@@ -504,11 +504,12 @@ jobs:
                 /usr/sbin/pkg_add gcc$v && break
               done
               GCC_HOME="$(ls -d /usr/pkg/gcc[0-9]* | sort -V | tail -1)"
-              # The GNUC presets call plain gcc and g++.
-              export PATH="$GCC_HOME/bin:$PATH"
+              # The GNUC presets call cc and c++, which are the base gcc.
+              mkdir -p /tmp/gccbin
+              ln -sf "$GCC_HOME/bin/gcc" /tmp/gccbin/cc
+              ln -sf "$GCC_HOME/bin/g++" /tmp/gccbin/c++
+              export PATH="/tmp/gccbin:$GCC_HOME/bin:$PATH"
               TC=GNUC
-              gcc --version
-              which gcc g++
             fi
             IMPL=${JOB#maven-}
             cc --version
@@ -634,6 +635,8 @@ jobs:
                 cmake --workflow --preset="$PRESET" --fresh
               fi
               echo "jextract used for the build: $JX"
+              grep "^CMAKE_C_COMPILER:" "$BUILD_ROOT/CMakeCache.txt"
+              grep -m1 "compiler identification" "$BUILD_ROOT/CMakeFiles/CMakeConfigureLog.yaml" || true
 
               # Collect Maven artifacts
               mkdir -p "$ART"
