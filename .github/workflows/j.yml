@@ -10,7 +10,8 @@ name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 #   maven-jni, maven-ffm - the Maven artifacts of the PR, built and checked
 #         with the steps of its maven-staging.yml.
 # FreeBSD 15.2 (JDK 25, 27): maven-jni, maven-ffm.
-# NetBSD 11.1 (JDK 21; pkgsrc clang and newest packaged pkgsrc gcc): maven-jni.
+# NetBSD 11.1: maven-jni with openjdk21 (pkgsrc clang and newest packaged
+#   pkgsrc gcc); maven-jni and maven-ffm with oracle-jdk25 (clang).
 on:
   workflow_dispatch:
   push:
@@ -468,7 +469,7 @@ jobs:
   # The same Maven artifact steps on NetBSD 11.1, for the netbsd-<arch> part
   # of the fix, with the JDK and (if there is one) jextract from pkgsrc.
   netbsd:
-    name: nbsd-11.1 x86_64 ${{ matrix.cc }} jdk${{ matrix.jdk }} ${{ matrix.impl }}
+    name: nbsd-11.1 x86_64 ${{ matrix.cc }} ${{ matrix.jdk }} ${{ matrix.impl }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -479,11 +480,16 @@ jobs:
         # published), and there is no jextract package.  FFM and the
         # jextract fork both need JDK 25, so only JNI can be tested here.
         impl: [maven-jni]
-        jdk: [21]
+        jdk: [openjdk21]
         # clang: pkgsrc clang with the PR's Clang presets.
         # gcc: the newest pkgsrc gcc with a binary package (gcc14; the
         # tree has gcc16) with its GNUC presets.
         cc: [clang, gcc]
+        # oracle-jdk25 is the only JDK 25 package.  It is Oracle's Linux JDK,
+        # run by the NetBSD Linux emulation.
+        include:
+          - { impl: maven-jni, jdk: oracle-jdk25, cc: clang }
+          - { impl: maven-ffm, jdk: oracle-jdk25, cc: clang }
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -499,7 +505,7 @@ jobs:
           prepare: |
             # clang: the base compiler is an older gcc, the Clang presets
             # use clang, and jextract needs libclang with either compiler.
-            /usr/sbin/pkg_add cmake git clang openjdk${{ matrix.jdk }}
+            /usr/sbin/pkg_add cmake git clang ${{ matrix.jdk }}
           run: |
             JOB=${{ matrix.impl }}
             TC=Clang
@@ -518,7 +524,10 @@ jobs:
             fi
             IMPL=${JOB#maven-}
             cc --version
-            export JAVA_HOME=/usr/pkg/java/openjdk${{ matrix.jdk }}
+            export JAVA_HOME=/usr/pkg/java/${{ matrix.jdk }}
+            # Which system the JVM believes it runs on.
+            file "$JAVA_HOME/bin/java" || true
+            "$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | grep -E "os\.(name|arch|version)" || true
             export PATH="$JAVA_HOME/bin:$PATH"
             java -version
 
@@ -702,7 +711,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nbsd-11.1-${{ matrix.cc }}-jdk${{ matrix.jdk }}-${{ matrix.impl }}
+          name: nbsd-11.1-${{ matrix.cc }}-${{ matrix.jdk }}-${{ matrix.impl }}
           path: ${{ runner.workspace }}/maven-artifacts
           if-no-files-found: warn
 
