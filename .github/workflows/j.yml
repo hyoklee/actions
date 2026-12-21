@@ -1,9 +1,12 @@
 name: obsd-8.0 j pr6741
 
 # Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on OpenBSD 8.0.
-# OpenBSD has no bundled natives and no jextract, so this checks that the
-# JNI bindings still build and that Hdf5NativeLoader falls back to the
-# libraries of the build on a platform without a classifier.
+# OpenBSD has no bundled natives, so both jobs check that Hdf5NativeLoader
+# falls back to the libraries of the build on a platform without a
+# classifier:
+#   jni - JNI bindings.
+#   ffm - FFM bindings.  There is no jextract package or upstream binary
+#         for OpenBSD, so the job builds jextract from source first.
 on:
   workflow_dispatch:
   push:
@@ -12,9 +15,13 @@ on:
 
 jobs:
   test:
-    name: obsd-8.0 x86_64 jni
+    name: obsd-8.0 x86_64 ${{ matrix.impl }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        impl: [jni, ffm]
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -28,28 +35,76 @@ jobs:
           release: "8.0"
           arch: x86_64
           prepare: |
-            pkg_add cmake libaec
-            # %21 picks the 21 branch; fall back if 8.0 ships another one.
-            pkg_add jdk%25
+            pkg_add cmake libaec git jdk%25
           run: |
+            IMPL=${{ matrix.impl }}
             cc --version
             export JAVA_HOME="$(ls -d /usr/local/jdk-* | tail -1)"
             export PATH="$JAVA_HOME/bin:$PATH"
             java -version
+
+            if [ "$IMPL" = ffm ]; then
+              # ---- build jextract from source ----
+              # jextract needs libclang, which only the ports LLVM has.
+              for v in 21 20 19 22 18; do
+                pkg_add llvm%$v && break
+              done
+              LLVM="$(ls -d /usr/local/llvm* | tail -1)"
+              LIBCLANG="$(ls "$LLVM"/lib/libclang.so.* | head -1)"
+              CLANG_INC="$(ls -d "$LLVM"/lib/clang/*/include | head -1)"
+              echo "LLVM=$LLVM LIBCLANG=$LIBCLANG CLANG_INC=$CLANG_INC"
+              ls -l "$LIBCLANG" "$CLANG_INC/stddef.h"
+
+              # Same steps as jextract's build.gradle (jar, jmod, jlink) but
+              # without gradle: 8.11 can't run on JDK 25, and the gradle
+              # script expects the Linux name libclang.so.<clang version>.
+              git clone https://github.com/openjdk/jextract /tmp/jextract-src
+              cd /tmp/jextract-src
+              git checkout a2bc4e427842bfcc350ea873e90427440b3eed92
+              J=/tmp/jextract-build
+              mkdir -p $J/classes $J/libs $J/conf/jextract $J/jmods
+              find src/main/java -name '*.java' > $J/sources.txt
+              javac -d $J/classes @$J/sources.txt
+              cp -R src/main/resources/* $J/classes/
+              # System.loadLibrary("clang") looks for the unversioned name.
+              cp "$LIBCLANG" $J/libs/libclang.so
+              cp "$CLANG_INC"/*.h $J/conf/jextract/
+              jmod create --class-path $J/classes --libs $J/libs \
+                --conf $J/conf $J/jmods/org.openjdk.jextract.jmod
+              # The image has its own java binary; keep it under /usr/local,
+              # which is mounted wxallowed like the JDK package.
+              export JEXTRACT_HOME=/usr/local/jextract
+              jlink --module-path $J/jmods --add-modules org.openjdk.jextract \
+                --output $JEXTRACT_HOME/runtime \
+                --strip-debug --no-man-pages --no-header-files \
+                --add-options="--enable-native-access=org.openjdk.jextract"
+              mkdir -p $JEXTRACT_HOME/bin
+              cp src/main/jextract $JEXTRACT_HOME/bin/jextract
+              chmod +x $JEXTRACT_HOME/bin/jextract
+              cd -
+              # libclang's own dependencies (libLLVM, ...) live here.
+              export LD_LIBRARY_PATH="$LLVM/lib"
+              $JEXTRACT_HOME/bin/jextract --version
+              JAVA_OPTS=""
+              BUILDNAME="pr6741/j/ffm/sz/zl"
+            else
+              # HDF5_ENABLE_JNI keeps JDK 25 from selecting FFM.
+              JAVA_OPTS="-DHDF5_ENABLE_JNI:BOOL=ON"
+              BUILDNAME="pr6741/j/sz/zl"
+            fi
+
             mkdir build
             cd build
-            # HDF5_ENABLE_JNI keeps JDK 25 from selecting FFM, which needs
-            # jextract.
             cmake \
               -DCMAKE_BUILD_TYPE=Release \
               -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
               -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" \
               -DHDF5_BUILD_JAVA:BOOL=ON \
-              -DHDF5_ENABLE_JNI:BOOL=ON \
+              $JAVA_OPTS \
               -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
               -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
               -DSITE:STRING="obsd-8.0" \
-              -DBUILDNAME:STRING="pr6741/j/sz/zl" \
+              -DBUILDNAME:STRING="$BUILDNAME" \
               ..
             grep -E "HDF5_JAVA_IMPLEMENTATION|Java_JAVA_EXECUTABLE" CMakeCache.txt
             ctest -D Experimental -C Release -j2 --timeout 2400
