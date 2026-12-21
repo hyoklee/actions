@@ -117,7 +117,8 @@ jobs:
               # The steps of the build-maven-artifacts job in the PR's
               # .github/workflows/maven-staging.yml, with its presets and
               # scripts.  Pull requests use the -Snapshot presets there.
-              pkg_add ninja bash maven libxml unzip
+              # unzip--: the flavor without iconv; plain "unzip" is ambiguous.
+              pkg_add ninja bash maven libxml unzip--
 
               # Set preset name
               if [ "$IMPL" = ffm ]; then
