@@ -3,7 +3,7 @@ name: obsd-8.0 fbsd-15.2 j pr6741 fork
 # Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on OpenBSD 8.0,
 # from the hyoklee/hdf5 branch obsd-java-native-maven: the PR plus the
 # OpenBSD and FreeBSD fixes for its Maven native bundles.  The freebsd job
-# runs the Maven steps on FreeBSD 15.2.
+# runs the Maven steps on FreeBSD 15.2 with JDK 25 and 27.
 # OpenBSD has no bundled natives, so both jobs check that Hdf5NativeLoader
 # falls back to the libraries of the build on a platform without a
 # classifier:
@@ -242,15 +242,17 @@ jobs:
         run: exit "$(cat "${{ runner.workspace }}/maven.rc")"
 
   # The same Maven artifact steps on FreeBSD, for the freebsd-<arch> part of
-  # the fix.  FreeBSD has no jextract package either.
+  # the fix, with JDK 25 and 27.  FreeBSD has a java/jextract port, but the
+  # ffm jobs build the same jextract from source as on OpenBSD.
   freebsd:
-    name: fbsd-15.2 x86_64 ${{ matrix.impl }}
+    name: fbsd-15.2 x86_64 jdk${{ matrix.jdk }} ${{ matrix.impl }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         impl: [maven-jni, maven-ffm]
+        jdk: [25, 27]
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -264,7 +266,7 @@ jobs:
           release: "15.2"
           arch: x86_64
           prepare: |
-            pkg install -y cmake git openjdk25
+            pkg install -y cmake git openjdk${{ matrix.jdk }}
             # The FreeBSD JDK needs these.
             mount -t fdescfs fdesc /dev/fd
             mount -t procfs proc /proc
@@ -272,7 +274,7 @@ jobs:
             JOB=${{ matrix.impl }}
             IMPL=${JOB#maven-}
             cc --version
-            export JAVA_HOME=/usr/local/openjdk25
+            export JAVA_HOME=/usr/local/openjdk${{ matrix.jdk }}
             export PATH="$JAVA_HOME/bin:$PATH"
             java -version
 
@@ -422,7 +424,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fbsd-15.2-${{ matrix.impl }}
+          name: fbsd-15.2-jdk${{ matrix.jdk }}-${{ matrix.impl }}
           path: ${{ runner.workspace }}/maven-artifacts
           if-no-files-found: warn
 
