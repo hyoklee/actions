@@ -218,6 +218,19 @@ jobs:
               if [ $JX != port ]; then
                 build_fork_jextract
               fi
+              # The jextract in use on a small header, before the HDF5 one.
+              T=/tmp/jextract-small-test
+              mkdir -p $T
+              printf '%s\n' \
+                'struct outer { int a; struct { int x; } in; union { int i; float f; } u; };' \
+                'int f(struct outer *o);' > $T/t.h
+              if (cd $T && $JEXTRACT_HOME/bin/jextract --output $T/src -t t $T/t.h &&
+                  javac -d $T/classes $(find $T/src -name '*.java')); then
+                echo "jextract small header test: pass"
+              else
+                echo "jextract small header test: FAIL"
+                head -200 $T/hs_err_pid*.log || true
+              fi
               # HDF5_ENABLE_JNI defaults to ON, so FFM has to be asked for.
               # Ninja: jextract writes files such as H5Aiterate1$op.java, and
               # BSD make expands the $$ that cmake puts in prerequisite
@@ -257,6 +270,11 @@ jobs:
 
               # Build HDF5 with Maven support
               if ! cmake --workflow --preset="$PRESET" --fresh; then
+                # The JVM's own report of a jextract crash.
+                for h in $(find "$BUILD_ROOT" /tmp -name "hs_err_pid*.log" 2>/dev/null); do
+                  echo "== $h"
+                  head -200 "$h"
+                done
                 [ $JX = port ] || exit 1
                 echo "HDF5 build failed with the package's jextract; using the fork"
                 JX=fork
