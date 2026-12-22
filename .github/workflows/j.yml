@@ -11,7 +11,7 @@ name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 #         with the steps of its maven-staging.yml.
 # FreeBSD 15.2 (JDK 25, 27): maven-jni, maven-ffm.
 # NetBSD 11.1: maven-jni with openjdk21 (pkgsrc clang and newest packaged
-#   pkgsrc gcc); maven-jni and maven-ffm with oracle-jdk25 (clang).
+#   pkgsrc gcc).
 on:
   workflow_dispatch:
   push:
@@ -485,11 +485,10 @@ jobs:
         # gcc: the newest pkgsrc gcc with a binary package (gcc14; the
         # tree has gcc16) with its GNUC presets.
         cc: [clang, gcc]
-        # oracle-jdk25 is the only JDK 25 package.  It is Oracle's Linux JDK,
-        # run by the NetBSD Linux emulation.
-        include:
-          - { impl: maven-jni, jdk: oracle-jdk25, cc: clang }
-          - { impl: maven-ffm, jdk: oracle-jdk25, cc: clang }
+        # The oracle-jdk25 package is not used: it is Oracle's Linux JDK run
+        # by the NetBSD Linux emulation (os.name = Linux), so it has Linux
+        # JNI headers and cannot load NetBSD libraries such as libclang or
+        # the libhdf5 built here.
     steps:
       - name: h5
         uses: actions/checkout@v6
@@ -534,11 +533,6 @@ jobs:
             IMPL=${JOB#maven-}
             cc --version
             export JAVA_HOME=/usr/pkg/java/${{ matrix.jdk }}
-            # oracle-jdk25 is a Linux binary.
-            if file "$JAVA_HOME/bin/java" | grep -q Linux; then
-              modload compat_linux || true
-              modstat | grep -i linux || true
-            fi
             # Which system the JVM believes it runs on.
             file "$JAVA_HOME/bin/java" || true
             "$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | grep -E "os\.(name|arch|version)" || true
