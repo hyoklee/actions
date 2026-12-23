@@ -1,8 +1,9 @@
 name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 
 # Tests HDFGroup/hdf5#6741 (Java native Maven artifacts) on the BSDs, from the
-# hyoklee/hdf5 branch obsd-java-native-maven: the PR plus the OpenBSD, FreeBSD
-# and NetBSD fixes for its Maven native bundles.
+# hyoklee/hdf5 branch bsd-build-warnings: the PR plus the OpenBSD, FreeBSD
+# and NetBSD fixes for its Maven native bundles (branch
+# obsd-java-native-maven) and build warning fixes.
 # OpenBSD 8.0 (job test):
 #   jni - JNI bindings, build and ctest.
 #   ffm - FFM bindings, build and ctest.  There is no jextract package or
