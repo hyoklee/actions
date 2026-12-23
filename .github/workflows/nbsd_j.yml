@@ -269,7 +269,20 @@ jobs:
               ART="$WS/maven-artifacts"
 
               # Build HDF5 with Maven support
-              if ! cmake --workflow --preset="$PRESET" --fresh; then
+              # jextract's JVM crashed once on the HDF5 headers (SIGSEGV in
+              # _lwp_kill, run 51192326911) and worked in the next run, so
+              # the build is tried up to three times.
+              built=0
+              for try in 1 2 3; do
+                if cmake --workflow --preset="$PRESET" --fresh; then
+                  built=1
+                  break
+                fi
+                echo "HDF5 build attempt $try failed"
+                [ $JX = fork ] || break
+              done
+              echo "HDF5 build attempts: $try"
+              if [ $built = 0 ]; then
                 # The JVM's own report of a jextract crash.
                 for h in $(find "$BUILD_ROOT" /tmp -name "hs_err_pid*.log" 2>/dev/null); do
                   echo "== $h"
