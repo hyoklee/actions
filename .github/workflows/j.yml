@@ -16,7 +16,7 @@ name: obsd-8.0 fbsd-15.2 nbsd-11.1 j pr6741 fork
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main- ]
     paths: [ .github/workflows/j.yml ]
 
 jobs:

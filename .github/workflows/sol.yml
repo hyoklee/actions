@@ -2,7 +2,7 @@ name: sol gcc
 
 on:
   push:
-    branches: main-
+    branches: main
 
 defaults:
   run:
@@ -23,9 +23,9 @@ jobs:
             g++ --version
             curl -s -O -L https://github.com/HDFGroup/hdf5/releases/latest/download/hdf5.tar.gz
             gtar zxf hdf5.tar.gz
-            cd hdf5-1.14.5
+            cd hdf5-2.3.1
             mkdir build
             cd build
-            cmake -DSITE:STRING="sol-11.4" -DBUILDNAME:STRING="5/r" -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" ..
+            cmake -DSITE:STRING="sol-11.4" -DBUILDNAME:STRING="r" -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" ..
             ctest -D Experimental -C Release
 
