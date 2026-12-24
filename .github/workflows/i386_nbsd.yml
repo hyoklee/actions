@@ -57,7 +57,7 @@ jobs:
             cd build
             cmake \
               -DSITE:STRING="nbsd-${{ matrix.os.version }}.${{ matrix.os.architecture }}" \
-              -DBUILDNAME:STRING="hk/i386/sz/zl" \
+              -DBUILDNAME:STRING="hk/sz/zl" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_PREFIX_PATH=/usr/pkg \
               -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
