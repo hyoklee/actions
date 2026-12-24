@@ -50,8 +50,8 @@ jobs:
             # pkgsrc installs under /usr/pkg (see CMAKE_PREFIX_PATH below).
             sudo pkgin -y install libaec zlib
             # The base system has no Fortran compiler: gfortran comes with a
-            # pkgsrc gcc, under /usr/pkg/gccNN. Prefer the version of the base
-            # cc (12), then whatever else the binary repository carries.
+            # pkgsrc gcc, under /usr/pkg/gccNN. Try 12 first, then whatever
+            # else the binary repository carries.
             FC=
             for v in 12 13 14 15 10; do
               sudo pkgin -y install gcc$v || true
@@ -67,6 +67,11 @@ jobs:
               exit 1
             fi
             export FC
+            # Use the C compiler of the same gcc. The base cc has no
+            # quadmath.h, so HDF5 would get no C type to match gfortran's
+            # REAL(16) and the Fortran R16 tests would fail.
+            export CC=$(dirname $FC)/gcc
+            $CC --version
             export LD_LIBRARY_PATH=$GCC_LIB:/usr/pkg/lib
             $FC --version
             uname -a
