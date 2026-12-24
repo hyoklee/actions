@@ -132,7 +132,10 @@ jobs:
           echo Visual Studio: %VSROOT%
           call "%VSROOT%\VC\Auxiliary\Build\vcvarsall.bat" x64
           if errorlevel 1 exit /b 1
-          call "%ONEAPI_ROOT_DIR%\setvars.bat"
+          rem Load only the compiler environment. setvars.bat would also load the
+          rem Intel MPI that comes with the toolkit, whose mpiexec, mpif.h and
+          rem libraries then shadow MS-MPI.
+          call "%ONEAPI_ROOT_DIR%\compiler\latest\env\vars.bat"
           if errorlevel 1 exit /b 1
           ifx --version
           if errorlevel 1 exit /b 1
@@ -169,10 +172,10 @@ jobs:
           rem Direct compile and run first, so compiler errors show up unfiltered.
           ifx /nologo fhello.f90 /I"%MSMPI_INC%." /I"%MSMPI_INC%x64" /Fe:fhello_direct.exe /link "%MSMPI_LIB64%msmpifec.lib" "%MSMPI_LIB64%msmpi.lib"
           if errorlevel 1 exit /b 1
-          mpiexec -n 4 fhello_direct.exe
+          "%MSMPI_BIN%mpiexec.exe" -n 4 fhello_direct.exe
           if errorlevel 1 exit /b 1
 
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx -DMPIEXEC_EXECUTABLE="%MSMPI_BIN%mpiexec.exe"
           if errorlevel 1 (
             type build\CMakeFiles\CMakeConfigureLog.yaml
             exit /b 1
