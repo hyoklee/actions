@@ -36,11 +36,15 @@ jobs:
             ls -d /usr/include/openssl /usr/openssl/*/include /usr/include/curl || true
             mkdir cmake-build
             cd cmake-build
-            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_USE_OPENSSL=ON -DCMAKE_INSTALL_PREFIX=/opt/cmake ../cmake-$CMAKE_VER
+            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_USE_OPENSSL=ON -DCURL_CA_BUNDLE=/etc/certs/ca-certificates.crt -DCURL_CA_PATH=/etc/certs/CA -DCMAKE_INSTALL_PREFIX=/opt/cmake ../cmake-$CMAKE_VER
             cmake --build . -j 4
             cmake --install .
             cd "$TOP"
             export PATH=/opt/cmake/bin:$PATH
+            # Point the bundled curl at the Solaris CA store for the CDash upload.
+            ls -l /etc/certs/ca-certificates.crt /etc/certs/CA | head -5 || true
+            export SSL_CERT_FILE=/etc/certs/ca-certificates.crt
+            export SSL_CERT_DIR=/etc/certs/CA
             cmake --version
             curl -s -O -L https://github.com/HDFGroup/hdf5/releases/latest/download/hdf5.tar.gz
             gtar zxf hdf5.tar.gz
