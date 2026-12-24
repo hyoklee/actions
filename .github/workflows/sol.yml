@@ -89,7 +89,7 @@ jobs:
               echo "Using cached libaec"
             fi
             find "$OPT/libaec" -type f | head -40
-            export LD_LIBRARY_PATH=$OPT/libaec/lib:$LD_LIBRARY_PATH
+            export LD_LIBRARY_PATH=$OPT/libaec/lib:${LD_LIBRARY_PATH:-}
             AEC_CFG=$(find "$OPT/libaec" -name 'libaec-config.cmake' | head -1)
             AEC_DIR=$(dirname "$AEC_CFG")
             echo "libaec_DIR=$AEC_DIR"
