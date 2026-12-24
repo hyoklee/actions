@@ -26,8 +26,9 @@ jobs:
             # Kitware ships no Solaris binaries, so build the latest CMake
             # release from source with the system cmake (3.24).
             cmake --version
-            CMAKE_VER=$(curl -s -o /dev/null -L -w '%{url_effective}' https://github.com/Kitware/CMake/releases/latest | sed 's|.*/v||')
+            CMAKE_VER=$(curl -s -o /dev/null -L -w '%{url_effective}\n' https://github.com/Kitware/CMake/releases/latest | sed 's|.*/v||')
             echo "Latest CMake: $CMAKE_VER"
+            test -n "$CMAKE_VER"
             curl -s -O -L https://github.com/Kitware/CMake/releases/download/v$CMAKE_VER/cmake-$CMAKE_VER.tar.gz
             gtar zxf cmake-$CMAKE_VER.tar.gz
             mkdir cmake-build
