@@ -106,7 +106,7 @@ jobs:
             SETTINGS=$(find . -name libhdf5.settings | head -1)
             grep -i "filters" "$SETTINGS"
             grep -i "filters" "$SETTINGS" | grep -i deflate
-            grep -i "filters" "$SETTINGS" | grep -i -E "szip|libaec"
+            grep -i "filters" "$SETTINGS" | grep -i libaec
             ctest -D Experimental -C Release
 
       - name: save opt
