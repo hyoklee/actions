@@ -31,9 +31,12 @@ jobs:
             test -n "$CMAKE_VER"
             curl -s -O -L https://github.com/Kitware/CMake/releases/download/v$CMAKE_VER/cmake-$CMAKE_VER.tar.gz
             gtar zxf cmake-$CMAKE_VER.tar.gz
+            # ctest needs https to submit to CDash; show what TLS pieces exist.
+            openssl version || true
+            ls -d /usr/include/openssl /usr/openssl/*/include /usr/include/curl || true
             mkdir cmake-build
             cd cmake-build
-            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX=/opt/cmake ../cmake-$CMAKE_VER
+            cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_USE_OPENSSL=ON -DCMAKE_INSTALL_PREFIX=/opt/cmake ../cmake-$CMAKE_VER
             cmake --build . -j 4
             cmake --install .
             cd "$TOP"
