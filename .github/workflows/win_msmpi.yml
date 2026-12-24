@@ -166,8 +166,17 @@ jobs:
           type fhello.f90
           type CMakeLists.txt
 
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx
+          rem Direct compile and run first, so compiler errors show up unfiltered.
+          ifx /nologo fhello.f90 /I"%MSMPI_INC%." /I"%MSMPI_INC%x64" /Fe:fhello_direct.exe /link "%MSMPI_LIB64%msmpifec.lib" "%MSMPI_LIB64%msmpi.lib"
           if errorlevel 1 exit /b 1
+          mpiexec -n 4 fhello_direct.exe
+          if errorlevel 1 exit /b 1
+
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx
+          if errorlevel 1 (
+            type build\CMakeFiles\CMakeConfigureLog.yaml
+            exit /b 1
+          )
           cmake --build build -v
           if errorlevel 1 exit /b 1
           ctest --test-dir build --output-on-failure -V
