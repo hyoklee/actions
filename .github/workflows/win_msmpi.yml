@@ -10,10 +10,14 @@ defaults:
   run:
     shell: pwsh
 
+# Builds and tests the hyoklee/hdf5 fork with MSVC, MS-MPI and Intel ifx
+# (parallel + Fortran + szip + zlib) and reports to my.cdash.org.
+# Follows hyoklee/h5p bin/hk.m.f.sz.zl.p.bat.
 jobs:
   msmpi:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -29,8 +33,25 @@ jobs:
       ONEAPI_URL: https://registrationcenter-download.intel.com/akdlm/IRC_NAS/e228267d-affe-4f42-b1f6-dabb789fe8f3/intel-oneapi-toolkit-2026.3.0.487_offline.exe
       ONEAPI_COMPONENTS: intel.oneapi.win.ifort-compiler
       ONEAPI_ROOT_DIR: C:\Program Files (x86)\Intel\oneAPI
+      IFX_VERSION: 2026.3.0
+      VCPKG_TRIPLET: x64-windows
+      VCPKG_BINARY_CACHE: C:\vcpkg-bincache
       CACHE_NUMBER: 1
     steps:
+      - name: Checkout hdf5 fork
+        uses: actions/checkout@v6
+        with:
+          repository: hyoklee/hdf5
+          path: hdf5
+
+      # Only for bin/msmpi_mpi_ext.f90, the replacement "mpi" module.
+      - name: Checkout h5p
+        uses: actions/checkout@v6
+        with:
+          repository: hyoklee/h5p
+          path: h5p
+          sparse-checkout: bin
+
       - name: Install MS-MPI runtime and SDK
         run: |
           $ErrorActionPreference = 'Stop'
@@ -53,51 +74,11 @@ jobs:
           }
           [Environment]::GetEnvironmentVariable('MSMPI_BIN', 'Machine') >> $env:GITHUB_PATH
 
-      - name: Show installation
+      - name: Show MS-MPI installation
         run: |
           Get-Command mpiexec | Format-List Source, Version
-          Get-ChildItem $env:MSMPI_INC, $env:MSMPI_LIB64 | Select-Object FullName, Length
           mpiexec -n 2 cmd /c "echo hello from %COMPUTERNAME%"
           if ($LASTEXITCODE -ne 0) { throw "mpiexec exited with $LASTEXITCODE" }
-
-      - name: Build and run an MPI program
-        run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory hello | Out-Null
-          Set-Location hello
-          @'
-          #include <mpi.h>
-          #include <stdio.h>
-
-          int main(int argc, char **argv)
-          {
-              int rank, size, sum = 0;
-              MPI_Init(&argc, &argv);
-              MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-              MPI_Comm_size(MPI_COMM_WORLD, &size);
-              MPI_Allreduce(&rank, &sum, 1, MPI_INT, MPI_SUM, MPI_COMM_WORLD);
-              printf("rank %d of %d, sum of ranks %d\n", rank, size, sum);
-              MPI_Finalize();
-              return (size == 4 && sum == 6) ? 0 : 1;
-          }
-          '@ | Set-Content hello.c
-          @'
-          cmake_minimum_required(VERSION 3.20)
-          project(hello C)
-          find_package(MPI REQUIRED COMPONENTS C)
-          message(STATUS "MPI_C_VERSION=${MPI_C_VERSION} MPIEXEC=${MPIEXEC_EXECUTABLE}")
-          add_executable(hello hello.c)
-          target_link_libraries(hello PRIVATE MPI::MPI_C)
-          enable_testing()
-          add_test(NAME hello COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4 $<TARGET_FILE:hello>)
-          '@ | Set-Content CMakeLists.txt
-          cmake --version
-          cmake -S . -B build -A x64
-          if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
-          cmake --build build --config Release
-          if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
-          ctest --test-dir build -C Release --output-on-failure -V
-          if ($LASTEXITCODE -ne 0) { throw "ctest failed" }
 
       # The oneAPI install directory is the same on every runner, so one cache
       # entry serves all three.
@@ -125,62 +106,118 @@ jobs:
           path: ${{ env.ONEAPI_ROOT_DIR }}
           key: ${{ steps.cache-oneapi.outputs.cache-primary-key }}
 
-      - name: Build and run a Fortran MPI program
+      # zlib and libaec (szip) come from the runner's vcpkg. It changes with
+      # the image, so key the binary cache on the image version.
+      - name: vcpkg cache key
+        id: vcpkg-key
+        shell: bash
+        run: echo "key=vcpkg-${{ env.CACHE_NUMBER }}-${{ env.VCPKG_TRIPLET }}-zlib-libaec-${{ matrix.os }}-$ImageVersion" >> $GITHUB_OUTPUT
+
+      - name: Restore vcpkg
+        id: cache-vcpkg
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.VCPKG_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+          restore-keys: vcpkg-${{ env.CACHE_NUMBER }}-${{ env.VCPKG_TRIPLET }}-zlib-libaec-${{ matrix.os }}-
+
+      - name: Install zlib and libaec
         shell: cmd
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,${{ env.VCPKG_BINARY_CACHE }},readwrite
         run: |
+          if not exist "%VCPKG_BINARY_CACHE%" mkdir "%VCPKG_BINARY_CACHE%"
+          "%VCPKG_INSTALLATION_ROOT%\vcpkg" install zlib:%VCPKG_TRIPLET% libaec:%VCPKG_TRIPLET%
+          if errorlevel 1 exit /b 1
+          echo %VCPKG_INSTALLATION_ROOT%\installed\%VCPKG_TRIPLET%\bin>> %GITHUB_PATH%
+
+      - name: Save vcpkg
+        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.VCPKG_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-key.outputs.key }}
+
+      - name: Build and test HDF5
+        shell: cmd
+        working-directory: hdf5
+        run: |
+          set BUILD_MODE=Release
+
+          if not exist "%MSMPI_INC%mpi.h" (
+            echo mpi.h not found under "%MSMPI_INC%"
+            exit /b 1
+          )
+
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSROOT=%%i"
           echo Visual Studio: %VSROOT%
           call "%VSROOT%\VC\Auxiliary\Build\vcvarsall.bat" x64
           if errorlevel 1 exit /b 1
-          rem Load only the compiler environment. setvars.bat would also load the
-          rem Intel MPI that comes with the toolkit, whose mpiexec, mpif.h and
-          rem libraries then shadow MS-MPI.
-          call "%ONEAPI_ROOT_DIR%\compiler\latest\env\vars.bat"
-          if errorlevel 1 exit /b 1
-          ifx --version
-          if errorlevel 1 exit /b 1
+          for /f "tokens=1,2 delims=." %%a in ("%VCToolsVersion%") do set MSVC_VER=%%a.%%b
+          echo MSVC: %VCToolsVersion%
 
-          mkdir fhello
-          cd fhello
-          (
-            echo program fhello
-            echo   implicit none
-            echo   include 'mpif.h'
-            echo   integer :: ierr, rank, nprocs, total
-            echo   call MPI_INIT^(ierr^)
-            echo   call MPI_COMM_RANK^(MPI_COMM_WORLD, rank, ierr^)
-            echo   call MPI_COMM_SIZE^(MPI_COMM_WORLD, nprocs, ierr^)
-            echo   call MPI_ALLREDUCE^(rank, total, 1, MPI_INTEGER, MPI_SUM, MPI_COMM_WORLD, ierr^)
-            echo   print '^(a,i0,a,i0,a,i0^)', 'rank ', rank, ' of ', nprocs, ', sum of ranks ', total
-            echo   call MPI_FINALIZE^(ierr^)
-            echo   if ^(nprocs /= 4 .or. total /= 6^) error stop 1
-            echo end program fhello
-          ) > fhello.f90
-          (
-            echo cmake_minimum_required^(VERSION 3.20^)
-            echo project^(fhello Fortran^)
-            echo find_package^(MPI REQUIRED COMPONENTS Fortran^)
-            echo message^(STATUS "Fortran=${CMAKE_Fortran_COMPILER_ID} ${CMAKE_Fortran_COMPILER_VERSION} MPI libs=${MPI_Fortran_LIBRARIES}"^)
-            echo add_executable^(fhello fhello.f90^)
-            echo target_link_libraries^(fhello PRIVATE MPI::MPI_Fortran^)
-            echo enable_testing^(^)
-            echo add_test^(NAME fhello COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4 $^<TARGET_FILE:fhello^>^)
-          ) > CMakeLists.txt
-          type fhello.f90
-          type CMakeLists.txt
-
-          rem Direct compile and run first, so compiler errors show up unfiltered.
-          ifx /nologo fhello.f90 /I"%MSMPI_INC%." /I"%MSMPI_INC%x64" /Fe:fhello_direct.exe /link "%MSMPI_LIB64%msmpifec.lib" "%MSMPI_LIB64%msmpi.lib"
-          if errorlevel 1 exit /b 1
-          "%MSMPI_BIN%mpiexec.exe" -n 4 fhello_direct.exe
-          if errorlevel 1 exit /b 1
-
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_Fortran_COMPILER=ifx -DMPIEXEC_EXECUTABLE="%MSMPI_BIN%mpiexec.exe"
-          if errorlevel 1 (
-            type build\CMakeFiles\CMakeConfigureLog.yaml
+          rem MSVC has no Fortran compiler: use Intel ifx, which links with the
+          rem MSVC link.exe. Only the compiler's bin and lib are added, because
+          rem setvars.bat would also load the toolkit's Intel MPI, whose
+          rem mpiexec, mpif.h and libraries shadow MS-MPI.
+          set "IFX_ROOT=%ONEAPI_ROOT_DIR%\compiler\latest"
+          if not exist "%IFX_ROOT%\bin\ifx.exe" (
+            echo ifx.exe not found under "%IFX_ROOT%"
             exit /b 1
           )
-          cmake --build build -v
+          set "LIB=%IFX_ROOT%\lib;%LIB%"
+          set "PATH=%MSMPI_BIN%;%IFX_ROOT%\bin;%PATH%"
+          ifx --version
+          cmake --version
+          ninja --version
+
+          mkdir msmpi
+          cd msmpi
+          rem The MS-MPI SDK ships mpi.f90 as source only: build mpi.mod for ifx,
+          rem then replace it with msmpi_mpi_ext.f90, which adds the interfaces
+          rem the SDK omits.
+          mkdir msmpi_mod
+          ifx /nologo /c /I"%MSMPI_INC%." /I"%MSMPI_INC%x64" /module:msmpi_mod /Fomsmpi_mod\mpi.obj "%MSMPI_INC%mpi.f90"
           if errorlevel 1 exit /b 1
-          ctest --test-dir build --output-on-failure -V
+          ifx /nologo /c /fixed /Imsmpi_mod /module:msmpi_mod /Fomsmpi_mod\mpi_ext.obj "%GITHUB_WORKSPACE%\h5p\bin\msmpi_mpi_ext.f90"
           if errorlevel 1 exit /b 1
+          set "MSMPI_MOD=%CD:\=/%/msmpi_mod"
+
+          rem VCPKG_USE_LEGACY_APPLOCAL works around the parallel z-applocal
+          rem race in vcpkg (microsoft/vcpkg-tool#2076).
+          cmake -G Ninja --log-level=VERBOSE ^
+            -DBUILDNAME="hk/msvc-%MSVC_VER%/msmpi-10.1/ifx-%IFX_VERSION%/sz/zl/p" ^
+            -DSITE="${{ matrix.os }}" ^
+            -DCMAKE_BUILD_TYPE=%BUILD_MODE% ^
+            -DCMAKE_C_COMPILER=cl ^
+            -DCMAKE_CXX_COMPILER=cl ^
+            -DCMAKE_Fortran_COMPILER=ifx ^
+            -DCMAKE_Fortran_FLAGS="/I%MSMPI_MOD%" ^
+            -DCMAKE_TOOLCHAIN_FILE="%VCPKG_INSTALLATION_ROOT:\=/%/scripts/buildsystems/vcpkg.cmake" ^
+            -DVCPKG_TARGET_TRIPLET=%VCPKG_TRIPLET% ^
+            -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" ^
+            -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" ^
+            -DCTEST_TEST_TIMEOUT=300 ^
+            -DDART_TESTING_TIMEOUT=300 ^
+            -DHDF5_BUILD_JAVA:BOOL=OFF ^
+            -DHDF5_BUILD_CPP_LIB:BOOL=OFF ^
+            -DHDF5_BUILD_FORTRAN:BOOL=ON ^
+            -DHDF5_ENABLE_PARALLEL:BOOL=ON ^
+            -DHDF5_ENABLE_SUBFILING_VFD:BOOL=OFF ^
+            -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON ^
+            -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON ^
+            -DHDF5_ENABLE_SZIP_ENCODING:BOOL=ON ^
+            -DHDF5_ENABLE_PLUGIN_SUPPORT:BOOL=OFF ^
+            -DLIBAEC_USE_LOCALCONTENT:BOOL=OFF ^
+            -DMPIEXEC_EXECUTABLE:FILEPATH="%MSMPI_BIN:\=/%mpiexec.exe" ^
+            -DMPIEXEC_NUMPROC_FLAG:STRING=-n ^
+            -DMPIEXEC_MAX_NUMPROCS:STRING=2 ^
+            -DPLUGIN_USE_LOCALCONTENT:BOOL=OFF ^
+            -DVCPKG_USE_LEGACY_APPLOCAL:BOOL=ON ^
+            -DZLIB_USE_LOCALCONTENT:BOOL=OFF ^
+            ..
+          if errorlevel 1 (
+            echo CMake configure failed, skipping ctest.
+            exit /b 1
+          )
+          ctest -D Experimental
