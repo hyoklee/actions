@@ -88,4 +88,9 @@ jobs:
               -DCTEST_TEST_TIMEOUT=600 \
               -DDART_TESTING_TIMEOUT=600 \
               ..
-            ctest -D Experimental -C Release -j 2
+            # ctest -D hides test output: on failure, run the failed tests
+            # again to get it into the log.
+            if ! ctest -D Experimental -C Release -j 2; then
+              ctest -C Release --rerun-failed --output-on-failure || true
+              exit 1
+            fi
