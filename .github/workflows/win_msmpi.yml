@@ -2,8 +2,9 @@ name: win msmpi
 
 on:
   push:
+    # Disabled: "main-" matches no branch. Change back to "main" to enable.
     branches:
-      - main
+      - main-
   workflow_dispatch:
 
 defaults:

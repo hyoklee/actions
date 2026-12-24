@@ -1,0 +1,64 @@
+name: i386 nbsd
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Builds and tests the hyoklee/hdf5 fork on 32-bit NetBSD/i386 and reports to
+# my.cdash.org. cross-platform-actions has i386 images for NetBSD 11.0 and
+# 11.1 only (added in v1.9.0).
+jobs:
+  test:
+    name: ${{ matrix.os.name }} ${{ matrix.os.architecture }} ${{ matrix.os.version }} on ${{ matrix.os.host }}
+    runs-on: ${{ matrix.os.host }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - name: netbsd
+            architecture: i386
+            version: '11.1'
+            host: ubuntu-latest
+    steps:
+      # Checked out on the host; the action syncs the workspace into the VM.
+      - name: Checkout hdf5 fork
+        uses: actions/checkout@v6
+        with:
+          repository: hyoklee/hdf5
+
+      - name: ${{ matrix.os.name }}
+        uses: cross-platform-actions/action@v1.9.0
+        env:
+          # Used by "cmake --build", which is what ctest runs to build.
+          CMAKE_BUILD_PARALLEL_LEVEL: 2
+        with:
+          environment_variables: CMAKE_BUILD_PARALLEL_LEVEL
+          operating_system: ${{ matrix.os.name }}
+          architecture: ${{ matrix.os.architecture }}
+          version: ${{ matrix.os.version }}
+          cpu_count: 2
+          # The NetBSD/i386 kernel has no PAE: the action caps memory at 3583M.
+          memory: 3G
+          shell: bash
+          run: |
+            set -e
+            sudo pkgin -y install cmake mozilla-rootcerts mozilla-rootcerts-openssl
+            export LD_LIBRARY_PATH=/usr/pkg/lib
+            uname -a
+            cc --version
+            cmake --version
+            mkdir build
+            cd build
+            cmake \
+              -DSITE:STRING="nbsd-${{ matrix.os.version }}.${{ matrix.os.architecture }}" \
+              -DBUILDNAME:STRING="hk/i386" \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" \
+              -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" \
+              -DCTEST_TEST_TIMEOUT=600 \
+              -DDART_TESTING_TIMEOUT=600 \
+              ..
+            ctest -D Experimental -C Release -j 2
