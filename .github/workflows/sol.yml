@@ -28,5 +28,5 @@ jobs:
             find . -name "CMakeLists.txt" -print0 | xargs -0 perl -pi.bak -e 's/VERSION 3\.26/VERSION 3\.24/g'
             mkdir build
             cd build
-            cmake -DSITE:STRING="sol-11.4" -DBUILDNAME:STRING="gcc-15.2.0/r" -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" ..
+            cmake -DSITE:STRING="sol-11.4" -DBUILDNAME:STRING="cmake-3.24/gcc-15.2.0/r" -DCTEST_DROP_SITE_INIT:STRING="my.cdash.org" -DCTEST_DROP_LOCATION_INIT:STRING="/submit.php?project=HDF5" ..
             ctest -D Experimental -C Release
