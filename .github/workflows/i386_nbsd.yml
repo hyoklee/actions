@@ -6,8 +6,8 @@ on:
       - main
   workflow_dispatch:
 
-# Builds and tests the hyoklee/hdf5 fork with zlib and szip (libaec) from
-# pkgsrc on 32-bit NetBSD/i386 and reports to
+# Builds and tests the hyoklee/hdf5 fork with Fortran (gfortran), zlib and szip
+# (libaec) from pkgsrc on 32-bit NetBSD/i386 and reports to
 # my.cdash.org. cross-platform-actions has i386 images for NetBSD 11.0 and
 # 11.1 only (added in v1.9.0).
 jobs:
@@ -49,7 +49,26 @@ jobs:
             sudo pkgin -y install cmake mozilla-rootcerts mozilla-rootcerts-openssl
             # pkgsrc installs under /usr/pkg (see CMAKE_PREFIX_PATH below).
             sudo pkgin -y install libaec zlib
-            export LD_LIBRARY_PATH=/usr/pkg/lib
+            # The base system has no Fortran compiler: gfortran comes with a
+            # pkgsrc gcc, under /usr/pkg/gccNN. Prefer the version of the base
+            # cc (12), then whatever else the binary repository carries.
+            FC=
+            for v in 12 13 14 15 10; do
+              sudo pkgin -y install gcc$v || true
+              if [ -x /usr/pkg/gcc$v/bin/gfortran ]; then
+                FC=/usr/pkg/gcc$v/bin/gfortran
+                GCC_LIB=/usr/pkg/gcc$v/lib
+                break
+              fi
+            done
+            if [ -z "$FC" ]; then
+              echo "No pkgsrc gcc with gfortran could be installed"
+              pkgin search '^gcc[0-9]' || true
+              exit 1
+            fi
+            export FC
+            export LD_LIBRARY_PATH=$GCC_LIB:/usr/pkg/lib
+            $FC --version
             uname -a
             cc --version
             cmake --version
@@ -57,9 +76,10 @@ jobs:
             cd build
             cmake \
               -DSITE:STRING="nbsd-${{ matrix.os.version }}.${{ matrix.os.architecture }}" \
-              -DBUILDNAME:STRING="hk/sz/zl" \
+              -DBUILDNAME:STRING="hk/f/sz/zl" \
               -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_PREFIX_PATH=/usr/pkg \
+              -DHDF5_BUILD_FORTRAN:BOOL=ON \
               -DHDF5_ENABLE_ZLIB_SUPPORT:BOOL=ON \
               -DHDF5_ENABLE_SZIP_SUPPORT:BOOL=ON \
               -DHDF5_ENABLE_SZIP_ENCODING:BOOL=ON \
